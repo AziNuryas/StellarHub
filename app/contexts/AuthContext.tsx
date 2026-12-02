@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, useEffect, useState, useCallback } from 'react'
+import { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { useRouter, usePathname } from 'next/navigation'
 
@@ -42,6 +42,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter()
   const pathname = usePathname()
   const [supabase] = useState(() => createClient())
+  const isMountedRef = useRef(true)
 
   const saveUserToLocalStorage = (userData: User | null) => {
     if (typeof window !== 'undefined') {
@@ -78,34 +79,45 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   const checkAuth = useCallback(async () => {
-    let isSettled = false;
+    let isSettled = false
     const fallbackTimer = setTimeout(() => {
       if (!isSettled) {
-        setLoading(false);
-        isSettled = true;
+        isSettled = true
+        if (isMountedRef.current) {
+          setLoading(false)
+        }
       }
-    }, 5000); // 5 seconds max wait
+    }, 5000) // 5 seconds max wait
 
     try {
       const { data: { session }, error } = await supabase.auth.getSession()
+      if (error) {
+        // Transient network/refresh error: do NOT wipe sb-* tokens or cached user
+        return
+      }
+      if (!isMountedRef.current) return
+
       const verifiedUser = session?.user
-      if (verifiedUser && !error) {
+      if (verifiedUser) {
         const userData = await buildUserData(verifiedUser)
+        if (!isMountedRef.current) return
         setUser(userData)
         saveUserToLocalStorage(userData)
       } else {
-        clearAllAuthStorage()
         setUser(null)
+        saveUserToLocalStorage(null)
       }
     } catch (error: any) {
       if (error?.name !== 'AbortError') {
-        setUser(null)
+        console.error('checkAuth error:', error)
       }
     } finally {
+      clearTimeout(fallbackTimer)
       if (!isSettled) {
-        setLoading(false)
-        isSettled = true;
-        clearTimeout(fallbackTimer);
+        isSettled = true
+        if (isMountedRef.current) {
+          setLoading(false)
+        }
       }
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -113,12 +125,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let mounted = true
+    isMountedRef.current = true
     
     if (typeof window !== 'undefined') {
       const stored = localStorage.getItem('stellarhub_user')
       if (stored) {
-        setUser(JSON.parse(stored))
-        setLoading(false)
+        try {
+          setUser(JSON.parse(stored))
+          setLoading(false)
+        } catch {
+          localStorage.removeItem('stellarhub_user')
+        }
       }
     }
     
@@ -130,9 +147,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         
         if (!mounted) return
 
-        if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
+        if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
           if (session?.user) {
             const userData = await buildUserData(session.user)
+            if (!mounted) return
             setUser(userData)
             saveUserToLocalStorage(userData)
           }
@@ -145,6 +163,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     return () => {
       mounted = false
+      isMountedRef.current = false
       subscription.unsubscribe()
     }
   }, [])

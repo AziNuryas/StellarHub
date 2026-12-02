@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 720" width="1200" height="720">
+  <defs>
+    <linearGradient id="sky" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#071526"/>
+      <stop offset="50%" stop-color="#0c1e35"/>
+      <stop offset="100%" stop-color="#040711"/>
+    </linearGradient>
+    <linearGradient id="pillar" x1="0%" y1="100%" x2="20%" y2="0%">
+      <stop offset="0%" stop-color="#1e1b2e"/>
+      <stop offset="50%" stop-color="#78350f" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#f59e0b" stop-opacity="0.75"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="55%" cy="28%" r="45%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.45"/>
+      <stop offset="60%" stop-color="#0284c7" stop-opacity="0.15"/>
+      <stop offset="100%" stop-color="#040711" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="720" fill="url(#sky)"/>
+  <rect width="1200" height="720" fill="url(#glow)"/>
+  <path d="M220,720 C245,520 270,390 310,210 C330,140 375,145 385,220 C400,340 420,520 450,720 Z" fill="url(#pillar)"/>
+  <path d="M490,720 C515,540 535,430 570,295 C585,235 625,245 635,310 C650,420 675,560 700,720 Z" fill="url(#pillar)" opacity="0.92"/>
+  <path d="M745,720 C765,590 785,495 810,400 C825,355 855,365 865,415 C880,515 900,615 920,720 Z" fill="url(#pillar)" opacity="0.85"/>
+  <g fill="#e0f2fe" opacity="0.88">
+    <circle cx="150" cy="120" r="2"/><circle cx="345" cy="170" r="3"/><circle cx="470" cy="110" r="1.5"/>
+    <circle cx="615" cy="215" r="2.5"/><circle cx="780" cy="145" r="2"/><circle cx="940" cy="190" r="1.8"/>
+    <circle cx="1060" cy="110" r="2.2"/><circle cx="190" cy="350" r="1.4"/><circle cx="1020" cy="390" r="1.7"/>
+  </g>
+</svg>

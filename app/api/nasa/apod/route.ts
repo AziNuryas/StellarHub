@@ -1,1 +1,67 @@
-export async function GET() { return new Response('OK') }
+import { NextRequest, NextResponse } from 'next/server'
+import { readJsonResponse } from '@/lib/nasa/read-json-response.mjs'
+import { createApodCache } from '@/lib/nasa/apod-cache.mjs'
+
+const NASA_KEY =
+  process.env.NASA_API_KEY ||
+  process.env.NEXT_PUBLIC_NASA_API_KEY ||
+  'DEMO_KEY'
+
+const apodCache = createApodCache()
+
+function serveStaleOrError(cacheKey: string, msg: string, status: number) {
+  const cached = apodCache.get(cacheKey)
+  if (cached) {
+    return NextResponse.json(cached.data, {
+      headers: { 'X-NASA-APOD-Source': 'stale-cache' },
+    })
+  }
+  return NextResponse.json({ msg }, { status })
+}
+
+export async function GET(req: NextRequest) {
+  let cacheKey = ''
+  try {
+    const { searchParams } = new URL(req.url)
+    cacheKey = apodCache.buildKey(searchParams)
+    const nasaUrl = new URL('https://api.nasa.gov/planetary/apod')
+    nasaUrl.searchParams.set('api_key', NASA_KEY)
+
+    for (const key of ['date', 'start_date', 'end_date', 'thumbs', 'count']) {
+      const value = searchParams.get(key)
+      if (value !== null) {
+        nasaUrl.searchParams.set(key, value)
+      }
+    }
+
+    const res = await fetch(nasaUrl.toString(), {
+      next: { revalidate: 3600 },
+    })
+    const parsed = await readJsonResponse(res)
+
+    if (!parsed.ok) {
+      const errData = parsed.data as { msg?: string; error?: { message?: string } } | null
+      const msg =
+        errData?.msg ||
+        errData?.error?.message ||
+        `Terjadi kesalahan pada API NASA (HTTP ${parsed.status})`
+      if (parsed.status >= 500 || !parsed.status) {
+        return serveStaleOrError(cacheKey, msg, 503)
+      }
+      return NextResponse.json({ msg }, { status: parsed.status })
+    }
+
+    if (parsed.data === null) {
+      return serveStaleOrError(cacheKey, 'Respons dari API NASA tidak valid', 503)
+    }
+
+    apodCache.set(cacheKey, parsed.data)
+    return NextResponse.json(parsed.data)
+  } catch (error: any) {
+    return serveStaleOrError(
+      cacheKey,
+      error?.message || 'Gagal terhubung ke NASA',
+      503
+    )
+  }
+}

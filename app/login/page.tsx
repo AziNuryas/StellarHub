@@ -13,21 +13,21 @@ import { gsap } from 'gsap';
 
 const STARS = Array.from({ length: 40 }, (_, i) => ({
   id: i,
-  x: Math.random() * 100,
-  y: Math.random() * 100,
-  size: Math.random() * 2 + 1,
-  dur: Math.random() * 3 + 2,
-  delay: Math.random() * 2,
-  opacity: Math.random() * 0.5 + 0.3
+  x: ((i * 37) % 100),
+  y: ((i * 53) % 100),
+  size: (i % 3) + 1,
+  dur: 2 + (i % 3),
+  delay: (i % 4) * 0.5,
+  opacity: 0.3 + ((i % 5) * 0.1),
 }));
 
 const METEORS = Array.from({ length: 5 }, (_, i) => ({
   id: i,
-  x: Math.random() * 100,
-  y: Math.random() * 100,
-  length: Math.random() * 30 + 10,
-  dur: Math.random() * 1.5 + 1,
-  delay: Math.random() * 5,
+  x: (i * 23) % 100,
+  y: (i * 19) % 100,
+  length: 15 + (i * 5),
+  dur: 1 + (i % 2) * 0.5,
+  delay: i * 1.1,
 }));
 
 export default function LoginPage() {
@@ -72,6 +72,7 @@ export default function LoginPage() {
 
     // Satellite 1: Cursor Orbit
     const cursorSat = cursorSatelliteRef.current;
+    let rafId: number | null = null;
     if (cursorSat) {
       let orbitAngle = 0;
       const orbitRadius = 120;
@@ -83,17 +84,18 @@ export default function LoginPage() {
         const targetY = smoothedMouseRef.current.y + Math.sin(orbitAngle) * orbitRadius;
         const tangentAngle = (orbitAngle * (180 / Math.PI)) + 135;
         gsap.set(cursorSat, { x: targetX, y: targetY, rotation: tangentAngle });
-        requestAnimationFrame(animateCursorOrbit);
+        rafId = requestAnimationFrame(animateCursorOrbit);
       };
-      requestAnimationFrame(animateCursorOrbit);
+      rafId = requestAnimationFrame(animateCursorOrbit);
     }
 
     // Satellite 2: Free Floating
     const freeSat = freeSatelliteRef.current;
+    let unmounted = false;
     if (freeSat) {
       gsap.set(freeSat, { x: Math.random() * window.innerWidth, y: Math.random() * window.innerHeight });
       const animateFreeSat = () => {
-        if (!freeSat) return;
+        if (!freeSat || unmounted) return;
         const newX = Math.random() * window.innerWidth;
         const newY = Math.random() * window.innerHeight;
         const currentX = gsap.getProperty(freeSat, "x") as number;
@@ -106,7 +108,12 @@ export default function LoginPage() {
       animateFreeSat();
     }
 
-    return () => window.removeEventListener('mousemove', handleMouseMove);
+    return () => {
+      unmounted = true;
+      window.removeEventListener('mousemove', handleMouseMove);
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      if (freeSat) gsap.killTweensOf(freeSat);
+    };
   }, []);
 
   // ✅ KALAU UDAH LOGIN, TAMPILKAN PILIHAN

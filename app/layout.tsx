@@ -4,6 +4,7 @@ import { Toaster } from "sonner"
 import { AuthProvider } from './contexts/AuthContext'
 import { ThemeProvider } from './contexts/ThemeContext'
 import ClientLayout from '@/components/ClientLayout'
+import { QueryProvider } from '@/components/providers/QueryProvider'
 
 export const metadata: Metadata = {
   title: {
@@ -58,19 +59,21 @@ export default function RootLayout({
         <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap" rel="stylesheet" />
       </head>
       <body className="antialiased">
-        <ThemeProvider>
-          <AuthProvider>
-            <ClientLayout>
-              {children}
-            </ClientLayout>
-          </AuthProvider>
-          <Toaster 
-            position="top-right"
-            theme="dark"
-            richColors
-            closeButton
-          />
-        </ThemeProvider>
+        <QueryProvider>
+          <ThemeProvider>
+            <AuthProvider>
+              <ClientLayout>
+                {children}
+              </ClientLayout>
+            </AuthProvider>
+            <Toaster 
+              position="top-right"
+              theme="dark"
+              richColors
+              closeButton
+            />
+          </ThemeProvider>
+        </QueryProvider>
       </body>
     </html>
   )

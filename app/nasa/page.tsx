@@ -1,15 +1,17 @@
 'use client'
 
 import { useState, useEffect, useCallback, useRef } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
-import { Search, List, Grid, Satellite, Loader2, ChevronDown } from 'lucide-react'
+import { Search, List, Grid, Satellite, Loader2, ChevronDown, AlertTriangle, RefreshCw } from 'lucide-react'
 
 // Components
 import { TodayHero } from '@/components/nasa/TodayHero'
 import { APODCard } from '@/components/nasa/APODCard'
 import { Lightbox } from '@/components/nasa/Lightbox'
+import { readJsonResponse } from '@/lib/nasa/read-json-response.mjs'
 
 /* ══════════════════════════════════════════════
    TYPES
@@ -31,9 +33,39 @@ interface APODItem {
 /* ══════════════════════════════════════════════
    HELPERS & CONSTANTS
 ══════════════════════════════════════════════ */
-const NASA_KEY = process.env.NEXT_PUBLIC_NASA_API_KEY || 'DEMO_KEY'
 const APOD_START_DATE = '1995-06-16'
 const ITEMS_PER_PAGE = 6
+
+const FALLBACK_APOD_ITEMS: APODItem[] = [
+  {
+    date: '2024-02-14',
+    title: 'Orion and the Dragon',
+    explanation:
+      'Seen from Earth, the bright stars of Orion illuminate vast clouds of interstellar gas and dust, including the Great Orion Nebula (M42), a nearby stellar nursery located about 1,344 light-years away.',
+    url: '/images/apod/orion.svg',
+    hdurl: '/images/apod/orion.svg',
+    media_type: 'image',
+    copyright: 'Petr Horalek / ESO',
+  },
+  {
+    date: '2022-10-20',
+    title: 'Pillars of Creation (Webb)',
+    explanation:
+      'Captured in near-infrared light by the James Webb Space Telescope, the towering Pillars of Creation inside the Eagle Nebula (M16) reveal newly forming stars hidden inside dense columns of gas and dust.',
+    url: '/images/apod/pillars.svg',
+    media_type: 'image',
+    copyright: 'NASA, ESA, CSA, STScI',
+  },
+  {
+    date: '2023-11-08',
+    title: 'M31: The Andromeda Galaxy',
+    explanation:
+      'The Andromeda Galaxy (M31) is the nearest major spiral galaxy to our Milky Way, spanning over 200,000 light-years across at a distance of roughly 2.5 million light-years.',
+    url: '/images/apod/andromeda.svg',
+    media_type: 'image',
+    copyright: 'Robert Gendler',
+  },
+]
 
 function formatDate(d: string) {
   try {
@@ -55,13 +87,22 @@ async function translateText(text: string): Promise<string> {
   } catch { return text }
 }
 
+interface NasaInitialCache {
+  items: APODItem[]
+  oldestDate: string
+  sourceStatus: 'live' | 'stale-cache'
+}
+
 export default function NasaPage() {
   const supabase = createClient()
   const router = useRouter()
+  const queryClient = useQueryClient()
   const [user, setUser] = useState<any>(null)
   const [items, setItems] = useState<APODItem[]>([])
   const [loadingAPOD, setLoadingAPOD] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
+  const [apiError, setApiError] = useState<string | null>(null)
+  const [sourceStatus, setSourceStatus] = useState<'live' | 'stale-cache' | 'fallback'>('live')
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null)
   const [search, setSearch] = useState('')
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid')
@@ -116,15 +157,17 @@ export default function NasaPage() {
       const from = start.toISOString().split('T')[0]
       const to = endDate
       
-      const url = `https://api.nasa.gov/planetary/apod?api_key=${NASA_KEY}&start_date=${from}&end_date=${to}&thumbs=true`
+      const url = `/api/nasa/apod?start_date=${from}&end_date=${to}&thumbs=true`
       const res = await fetch(url)
-      const data = await res.json()
+      const r = await readJsonResponse(res)
       
-      if (!res.ok) {
-        if (data.msg?.includes('No data available')) return []
-        throw new Error(data.msg || 'Terjadi kesalahan pada API NASA')
+      if (!r.ok) {
+        const data = r.data as { msg?: string } | null
+        if (data?.msg?.includes('No data available')) return []
+        throw new Error(data?.msg || `Terjadi kesalahan pada API NASA (HTTP ${r.status})`)
       }
       
+      const data = r.data
       if (Array.isArray(data)) {
         return data.reverse().map((item: any) => ({
           ...item,
@@ -134,36 +177,58 @@ export default function NasaPage() {
       }
       return []
     } catch (err: any) {
-      console.error('Error fetching NASA data:', err)
+      console.warn('Error fetching NASA data:', err)
       return []
     }
   }, [])
 
   const loadInitialAPOD = async () => {
     setLoadingAPOD(true)
+    setApiError(null)
+    let nextSourceStatus: 'live' | 'stale-cache' = 'live'
+    setSourceStatus('live')
     try {
-      const latestRes = await fetch(`https://api.nasa.gov/planetary/apod?api_key=${NASA_KEY}&thumbs=true`)
-      const latestData = await latestRes.json()
+      const latestRes = await fetch(`/api/nasa/apod?thumbs=true`)
+      const sourceHeader = latestRes.headers.get('X-NASA-APOD-Source')
+      const latest = await readJsonResponse(latestRes)
+      const latestData = latest.data as { msg?: string; date?: string } | null
       
-      if (!latestRes.ok) throw new Error(latestData.msg || 'Gagal terhubung ke NASA')
+      if (!latest.ok) throw new Error(latestData?.msg || `Gagal terhubung ke NASA (HTTP ${latest.status})`)
+      if (!latestData?.date) throw new Error('Gagal terhubung ke NASA: respons APOD tidak valid')
+
+      if (sourceHeader === 'stale-cache') {
+        nextSourceStatus = 'stale-cache'
+        setSourceStatus('stale-cache')
+      }
 
       const apods = await loadAPODData(latestData.date, ITEMS_PER_PAGE)
       if (apods.length > 0) {
-        oldestDateRef.current = apods[apods.length - 1]?.date || ''
+        const oldestDate = apods[apods.length - 1]?.date || ''
+        oldestDateRef.current = oldestDate
         setItems(apods)
+        queryClient.setQueryData<NasaInitialCache>(['nasa-apod-initial'], {
+          items: apods,
+          oldestDate,
+          sourceStatus: nextSourceStatus,
+        })
       } else {
-        toast.error('Data APOD tidak tersedia saat ini.')
+        throw new Error('Data APOD tidak tersedia saat ini.')
       }
     } catch (e: any) { 
-      console.error(e)
-      toast.error(e.message || 'Gagal memuat data dari NASA. Periksa koneksi internet Anda.') 
+      const message = e?.message || 'Gagal memuat data dari NASA. Periksa koneksi internet Anda.'
+      console.warn('NASA APOD unavailable, using fallback archive:', message)
+      setApiError(message)
+      setSourceStatus('fallback')
+      oldestDateRef.current = ''
+      setItems(FALLBACK_APOD_ITEMS)
+      toast.error(message)
     } finally { 
       setLoadingAPOD(false) 
     }
   }
 
   const loadMoreAPOD = async () => {
-    if (loadingMore || hasReachedEnd) return
+    if (loadingMore || hasReachedEnd || sourceStatus === 'fallback' || !oldestDateRef.current) return
     setLoadingMore(true)
     try {
       const prevDay = new Date(oldestDateRef.current)
@@ -181,7 +246,7 @@ export default function NasaPage() {
       oldestDateRef.current = filtered[filtered.length - 1].date
       setItems(prev => [...prev, ...filtered])
     } catch (err) {
-      console.error('Error loading more NASA data:', err)
+      console.warn('Error loading more NASA data:', err)
       toast.error('Gagal memuat data tambahan.')
     } finally { 
       setLoadingMore(false) 
@@ -204,6 +269,18 @@ export default function NasaPage() {
   }
 
   useEffect(() => {
+    const cached = queryClient.getQueryData<NasaInitialCache>(['nasa-apod-initial'])
+    if (
+      cached &&
+      cached.items?.length > 0 &&
+      (cached.sourceStatus === 'live' || cached.sourceStatus === 'stale-cache')
+    ) {
+      setItems(cached.items)
+      oldestDateRef.current = cached.oldestDate
+      setSourceStatus(cached.sourceStatus)
+      setLoadingAPOD(false)
+      return
+    }
     loadInitialAPOD()
   }, [])
 
@@ -235,6 +312,70 @@ export default function NasaPage() {
           <h1 style={{ fontSize: 'clamp(24px, 4vw, 40px)', fontWeight: 800 }}>Astronomy Picture of the Day</h1>
           <p style={{ color: 'var(--text-muted)' }}>Arsip lengkap NASA sejak 1995</p>
         </header>
+
+        {(sourceStatus !== 'live' || apiError) && (
+          <div
+            role="status"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+              flexWrap: 'wrap',
+              padding: '12px 16px',
+              marginBottom: 20,
+              borderRadius: 12,
+              background: sourceStatus === 'fallback'
+                ? 'rgba(245, 158, 11, 0.08)'
+                : 'rgba(129, 140, 248, 0.08)',
+              border: sourceStatus === 'fallback'
+                ? '1px solid rgba(245, 158, 11, 0.25)'
+                : '1px solid rgba(129, 140, 248, 0.25)',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1, minWidth: 220 }}>
+              <AlertTriangle
+                size={16}
+                color={sourceStatus === 'fallback' ? '#f59e0b' : '#818cf8'}
+                style={{ flexShrink: 0 }}
+              />
+              <div style={{ fontSize: 13, lineHeight: 1.5 }}>
+                <strong style={{ color: 'var(--text)' }}>
+                  {sourceStatus === 'fallback'
+                    ? 'NASA API sedang gangguan — menampilkan data arsip kurasi.'
+                    : 'Menampilkan data cache terakhir karena NASA API sedang gangguan.'}
+                </strong>
+                {apiError && (
+                  <div style={{ color: 'var(--text-muted)', fontSize: 12, marginTop: 2 }}>
+                    {apiError}
+                  </div>
+                )}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={loadInitialAPOD}
+              disabled={loadingAPOD}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '7px 14px',
+                borderRadius: 8,
+                border: '1px solid var(--border)',
+                background: 'var(--bg-elevated)',
+                color: 'var(--text)',
+                fontSize: 13,
+                fontWeight: 600,
+                cursor: loadingAPOD ? 'not-allowed' : 'pointer',
+                opacity: loadingAPOD ? 0.6 : 1,
+              }}
+            >
+              <RefreshCw size={13} className={loadingAPOD ? 'animate-spin' : undefined} />
+              Coba Lagi
+            </button>
+          </div>
+        )}
 
         {loadingAPOD ? (
           <div style={{ height: 420, background: 'var(--bg-elevated)', borderRadius: 24, marginBottom: 32 }} className="skeleton" />
@@ -289,7 +430,32 @@ export default function NasaPage() {
             {Array(9).fill(0).map((_, i) => <div key={i} style={{ aspectRatio: '16/10', background: 'var(--bg-elevated)', borderRadius: 16 }} className="skeleton" />)}
           </div>
         ) : filteredAPOD.length === 0 ? (
-          <p style={{ textAlign: 'center', padding: 40, color: 'var(--text-muted)' }}>Tidak ada data yang cocok dengan kriteria pencarian Anda.</p>
+          apiError ? (
+            <div style={{ textAlign: 'center', padding: 40, color: 'var(--text-muted)' }}>
+              <p style={{ marginBottom: 16 }}>{apiError}</p>
+              <button
+                type="button"
+                onClick={loadInitialAPOD}
+                disabled={loadingAPOD}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '8px 16px',
+                  borderRadius: 8,
+                  border: '1px solid var(--border)',
+                  background: 'var(--bg-elevated)',
+                  color: 'var(--text)',
+                  cursor: loadingAPOD ? 'not-allowed' : 'pointer',
+                }}
+              >
+                <RefreshCw size={14} className={loadingAPOD ? 'animate-spin' : undefined} />
+                Coba Lagi
+              </button>
+            </div>
+          ) : (
+            <p style={{ textAlign: 'center', padding: 40, color: 'var(--text-muted)' }}>Tidak ada data yang cocok dengan kriteria pencarian Anda.</p>
+          )
         ) : (
           <div style={viewMode === 'grid' ? { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))', gap: 16 } : { display: 'flex', flexDirection: 'column', gap: 8 }}>
             {filteredAPOD.slice(1).map(item => {
@@ -312,7 +478,7 @@ export default function NasaPage() {
         <div ref={observerRef} style={{ textAlign: 'center', padding: 40 }}>
           {loadingMore && <Loader2 className="animate-spin" aria-label="Memuat lebih banyak data" />}
           {hasReachedEnd && !loadingMore && <span style={{ color: 'var(--text-muted)', fontSize: 14 }}>🏁 Anda telah mencapai awal sejarah NASA APOD (1995)</span>}
-          {!hasReachedEnd && !loadingMore && items.length > 0 && (
+          {!hasReachedEnd && !loadingMore && items.length > 0 && sourceStatus !== 'fallback' && oldestDateRef.current && (
             <button 
               onClick={loadMoreAPOD} 
               style={{ padding: '10px 24px', borderRadius: 40, border: '1px solid var(--border)', background: 'var(--bg-elevated)', color: 'var(--text)', cursor: 'pointer' }}

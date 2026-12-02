@@ -1,9 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { readJsonResponse } from '@/lib/nasa/read-json-response.mjs'
 
 const DEEPL_KEY = process.env.DEEPL_API_KEY || ''
 const DEEPL_BASE = DEEPL_KEY.endsWith(':fx')
   ? 'https://api-free.deepl.com'
   : 'https://api.deepl.com'
+
+async function translateWithMyMemory(text: string, targetLang: string): Promise<string> {
+  const lang = targetLang.toLowerCase() || 'id'
+  const res = await fetch(
+    `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text.slice(0, 500))}&langpair=en|${encodeURIComponent(lang)}`
+  )
+  const parsed = await readJsonResponse(res)
+  if (!parsed.ok || !parsed.data || typeof parsed.data !== 'object') {
+    return text
+  }
+  const data = parsed.data as { responseData?: { translatedText?: string } }
+  return data.responseData?.translatedText || text
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -15,12 +29,9 @@ export async function POST(req: NextRequest) {
 
     // If no DeepL key, fallback to MyMemory (free, no key needed)
     if (!DEEPL_KEY) {
-      const res = await fetch(
-        `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text.slice(0, 500))}&langpair=en|id`
-      )
-      const data = await res.json()
+      const translated = await translateWithMyMemory(text, target_lang)
       return NextResponse.json({
-        translated: data.responseData?.translatedText || text,
+        translated,
         engine: 'mymemory',
       })
     }
@@ -42,19 +53,16 @@ export async function POST(req: NextRequest) {
     if (!res.ok) {
       const errText = await res.text()
       console.error('DeepL error:', res.status, errText)
-      // Fallback to MyMemory on DeepL error
-      const fallback = await fetch(
-        `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text.slice(0, 500))}&langpair=en|id`
-      )
-      const fbData = await fallback.json()
+      const translated = await translateWithMyMemory(text, target_lang)
       return NextResponse.json({
-        translated: fbData.responseData?.translatedText || text,
+        translated,
         engine: 'mymemory-fallback',
       })
     }
 
-    const data = await res.json()
-    const translated = data.translations?.[0]?.text || text
+    const parsed = await readJsonResponse(res)
+    const data = parsed.data as { translations?: Array<{ text?: string }> } | null
+    const translated = data?.translations?.[0]?.text || text
 
     return NextResponse.json({ translated, engine: 'deepl' })
   } catch (e: any) {

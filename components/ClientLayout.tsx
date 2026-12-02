@@ -18,7 +18,8 @@ export default function ClientLayout({
 
   const isLandingPage = pathname === '/'
   const isAuthPage = pathname === '/login' || pathname === '/register' || pathname === '/forgot-password'
-  const isPublicPath = isLandingPage || isAuthPage || pathname?.startsWith('/auth/')
+  const isLegalPage = pathname === '/privacy' || pathname === '/terms'
+  const isPublicPath = isLandingPage || isAuthPage || isLegalPage || pathname?.startsWith('/auth/')
 
 
 

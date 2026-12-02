@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { createNotification } from '@/lib/notifications';
 import { toast } from 'sonner';
 import {
   Heart, MessageCircle, Bookmark, Clock,
@@ -105,7 +106,8 @@ function FollowModal({open,onClose,type,profileId,meId}:{open:boolean;onClose:()
       await supabase.from('follows').delete().eq('follower_id',meId).eq('following_id',tid);
       setFState(p=>({...p,[tid]:false}));toast.success('Unfollowed');
     } else {
-      await supabase.from('follows').insert({follower_id:meId,following_id:tid});
+      const {error}=await supabase.from('follows').insert({follower_id:meId,following_id:tid});
+      if(!error)void createNotification({supabase, userId: tid, actorId: meId, type:'follow', message:'mulai mengikuti Anda'});
       setFState(p=>({...p,[tid]:true}));toast.success('Following! 🚀');
     }
   };
@@ -403,7 +405,8 @@ export default function ProfilePage({params}:Props) {
       await supabase.from('follows').delete().eq('follower_id',me.id).eq('following_id',profile.id);
       setFollowing(false);setStats(s=>({...s,followers:s.followers-1}));toast.success('Unfollowed');
     }else{
-      await supabase.from('follows').insert({follower_id:me.id,following_id:profile.id});
+      const {error}=await supabase.from('follows').insert({follower_id:me.id,following_id:profile.id});
+      if(!error)void createNotification({supabase, userId: profile.id, actorId: me.id, type:'follow', message:'mulai mengikuti Anda'});
       setFollowing(true);setStats(s=>({...s,followers:s.followers+1}));toast.success('Following! 🚀');
     }
   };

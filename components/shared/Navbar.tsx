@@ -28,6 +28,15 @@ const NAV_CSS = `
   .nav-icon-btn { width:36px; height:36px; border-radius:10px; border:1px solid rgba(255,255,255,0.1); background:rgba(255,255,255,0.05); color:#a1a1aa; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:all 0.2s; position:relative; }
   .nav-icon-btn:hover { color:#fff; background:rgba(255,255,255,0.1); }
   .nav-notif-dot { position:absolute; top:-4px; right:-4px; width:14px; height:14px; background:#ef4444; border-radius:50%; border:2px solid #09090b; }
+  .nav-icon-btn-wrap { position:relative; }
+  .nav-notif-badge { position:absolute; top:-5px; right:-5px; min-width:17px; height:17px; padding:0 4px; background:#ef4444; color:#fff; border-radius:9999px; border:2px solid #09090b; font-size:10px; font-weight:700; display:flex; align-items:center; justify-content:center; line-height:1; pointer-events:none; }
+  .nav-notif-dropdown { position:absolute; top:46px; right:0; width:320px; max-width:calc(100vw - 32px); background:#09090b; border:1px solid rgba(255,255,255,0.1); border-radius:16px; box-shadow:0 16px 48px rgba(0,0,0,0.65); overflow:hidden; z-index:1100; }
+  .nav-notif-head { display:flex; align-items:center; justify-content:space-between; padding:12px 14px; border-bottom:1px solid rgba(255,255,255,0.07); }
+  .nav-notif-list { max-height:320px; overflow-y:auto; padding:6px; display:flex; flex-direction:column; gap:2px; }
+  .nav-notif-item { display:flex; align-items:flex-start; gap:10px; padding:10px; border-radius:10px; text-decoration:none; color:#d4d4d8; transition:background 0.15s; cursor:pointer; }
+  .nav-notif-item:hover { background:rgba(255,255,255,0.05); }
+  .nav-notif-item.is-unread { background:rgba(99,102,241,0.08); }
+  .nav-notif-foot { border-top:1px solid rgba(255,255,255,0.07); padding:10px 14px; text-align:center; }
   .nav-profile-btn { display:flex; align-items:center; gap:10px; padding:4px 12px 4px 4px; border-radius:12px; border:1px solid rgba(255,255,255,0.1); background:rgba(255,255,255,0.05); cursor:pointer; color:#fff; transition:all 0.2s; }
   .nav-profile-btn:hover { background:rgba(255,255,255,0.1); }
   .nav-avatar { width:28px; height:28px; border-radius:8px; background:linear-gradient(135deg,#6366f1,#0ea5e9); display:flex; align-items:center; justify-content:center; font-weight:bold; overflow:hidden; }
@@ -50,12 +59,34 @@ const NAV_CSS = `
   .nav-mobile-link.is-active { color:#fff; background:rgba(99,102,241,0.1); }
 `
 
+interface NavNotif {
+  id: string
+  type: string
+  post_id: string | null
+  message: string
+  is_read: boolean
+  created_at: string
+  actor?: { username: string; avatar_url: string | null } | null
+}
+
+function formatNotifTime(d: string) {
+  const s = Math.floor((Date.now() - new Date(d).getTime()) / 1000)
+  if (s < 60) return 'baru saja'
+  if (s < 3600) return `${Math.floor(s / 60)}m`
+  if (s < 86400) return `${Math.floor(s / 3600)}j`
+  return `${Math.floor(s / 86400)}h`
+}
+
 function MainNav({ user, logout }: any) {
   const { theme, toggleTheme } = useTheme()
   const pathname = usePathname()
+  const supabase = createClient()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
+  const [notifOpen, setNotifOpen] = useState(false)
+  const [notifications, setNotifications] = useState<NavNotif[]>([])
   const profileRef = useRef<HTMLDivElement>(null)
+  const notifRef = useRef<HTMLDivElement>(null)
 
   const links = [
     { label: 'Feed', href: '/feed', icon: Home },
@@ -66,10 +97,151 @@ function MainNav({ user, logout }: any) {
   useEffect(() => {
     const fn = (e: MouseEvent) => {
       if (profileRef.current && !profileRef.current.contains(e.target as Node)) setProfileOpen(false)
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) setNotifOpen(false)
     }
     document.addEventListener('mousedown', fn)
     return () => document.removeEventListener('mousedown', fn)
   }, [])
+
+  useEffect(() => {
+    if (!user?.id) return
+    let active = true
+
+    const fetchNotifications = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('notifications')
+          .select('id,type,post_id,message,is_read,created_at,actor:profiles!notifications_actor_id_fkey(username,avatar_url)')
+          .eq('user_id', user.id)
+          .order('created_at', { ascending: false })
+          .limit(10)
+
+        if (!error && data) {
+          if (active) {
+            setNotifications(
+              data.map((item: any) => ({
+                ...item,
+                actor: Array.isArray(item.actor) ? item.actor[0] ?? null : item.actor ?? null,
+              }))
+            )
+          }
+          return
+        }
+
+        const { data: fallback } = await supabase
+          .from('notifications')
+          .select('id,type,post_id,message,is_read,created_at')
+          .eq('user_id', user.id)
+          .order('created_at', { ascending: false })
+          .limit(10)
+
+        if (active && fallback) {
+          setNotifications(fallback as NavNotif[])
+        }
+      } catch {
+        // Ignore notification fetch errors in navbar
+      }
+    }
+
+    fetchNotifications()
+
+    const channel = supabase
+      .channel(`nav-notifs-${user.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'notifications',
+          filter: `user_id=eq.${user.id}`,
+        },
+        async (payload: any) => {
+          let next = payload.new as NavNotif
+          try {
+            if (payload.new?.actor_id) {
+              const { data: actor } = await supabase
+                .from('profiles')
+                .select('username,avatar_url')
+                .eq('id', payload.new.actor_id)
+                .single()
+              if (actor) next = { ...next, actor }
+            }
+          } catch {
+            // Ignore actor enrichment failure
+          }
+          if (active) {
+            setNotifications(prev => [next, ...prev.filter(n => n.id !== next.id)].slice(0, 10))
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'notifications',
+          filter: `user_id=eq.${user.id}`,
+        },
+        (payload: any) => {
+          if (active) {
+            setNotifications(prev =>
+              prev.map(n => (n.id === payload.new.id ? { ...n, ...payload.new } : n))
+            )
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'DELETE',
+          schema: 'public',
+          table: 'notifications',
+          filter: `user_id=eq.${user.id}`,
+        },
+        (payload: any) => {
+          if (active) {
+            setNotifications(prev => prev.filter(n => n.id !== payload.old.id))
+          }
+        }
+      )
+      .subscribe()
+
+    return () => {
+      active = false
+      supabase.removeChannel(channel)
+    }
+  }, [user?.id])
+
+  const unreadCount = notifications.filter(n => !n.is_read).length
+
+  const markAsRead = async (id: string) => {
+    setNotifications(prev => prev.map(n => (n.id === id ? { ...n, is_read: true } : n)))
+    try {
+      await supabase.from('notifications').update({ is_read: true }).eq('id', id)
+    } catch {
+      // Ignore errors
+    }
+  }
+
+  const markAllRead = async () => {
+    if (!user?.id) return
+    setNotifications(prev => prev.map(n => ({ ...n, is_read: true })))
+    try {
+      await supabase
+        .from('notifications')
+        .update({ is_read: true })
+        .eq('user_id', user.id)
+        .eq('is_read', false)
+    } catch {
+      // Ignore errors
+    }
+  }
+
+  const getNotifHref = (n: NavNotif) => {
+    if (n.post_id) return `/post/${n.post_id}`
+    if (n.type === 'follow' && n.actor?.username) return `/profile/${n.actor.username}`
+    return '/notifications'
+  }
 
   return (
     <nav className="sh-nav">
@@ -94,10 +266,91 @@ function MainNav({ user, logout }: any) {
             {theme === 'dark' ? <Sun size={18}/> : <Moon size={18}/>}
           </button>
           
-          <div className="nav-icon-btn-wrap">
-            <button className="nav-icon-btn" aria-label="Notifications">
+          <div className="nav-icon-btn-wrap" ref={notifRef}>
+            <button
+              className="nav-icon-btn"
+              aria-label="Notifications"
+              onClick={() => {
+                setNotifOpen(o => !o)
+                setProfileOpen(false)
+              }}
+            >
               <Bell size={18}/>
+              {unreadCount > 0 && (
+                <span className="nav-notif-badge">{unreadCount > 9 ? '9+' : unreadCount}</span>
+              )}
             </button>
+            {notifOpen && (
+              <div className="nav-notif-dropdown">
+                <div className="nav-notif-head">
+                  <span style={{ fontSize: 13, fontWeight: 700, color: '#fff' }}>Notifikasi</span>
+                  {unreadCount > 0 && (
+                    <button
+                      onClick={markAllRead}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        color: '#818cf8',
+                        fontSize: 11.5,
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                        padding: 0,
+                      }}
+                    >
+                      Tandai semua dibaca
+                    </button>
+                  )}
+                </div>
+                <div className="nav-notif-list">
+                  {notifications.length === 0 ? (
+                    <div style={{ padding: '24px 12px', textAlign: 'center', fontSize: 12.5, color: '#71717a' }}>
+                      Belum ada notifikasi
+                    </div>
+                  ) : (
+                    notifications.map(n => (
+                      <Link
+                        key={n.id}
+                        href={getNotifHref(n)}
+                        className={`nav-notif-item ${!n.is_read ? 'is-unread' : ''}`}
+                        onClick={() => {
+                          if (!n.is_read) markAsRead(n.id)
+                          setNotifOpen(false)
+                        }}
+                      >
+                        <div className="nav-avatar" style={{ width: 28, height: 28, flexShrink: 0, fontSize: 11 }}>
+                          {n.actor?.avatar_url ? (
+                            <img src={n.actor.avatar_url} alt="" />
+                          ) : (
+                            (n.actor?.username?.[0] || 'N').toUpperCase()
+                          )}
+                        </div>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ fontSize: 12.5, lineHeight: 1.4, color: '#e4e4e7' }}>
+                            <strong style={{ color: '#fff' }}>{n.actor?.username || 'Seseorang'}</strong>{' '}
+                            {n.message}
+                          </div>
+                          <div style={{ fontSize: 11, color: '#71717a', marginTop: 2 }}>
+                            {formatNotifTime(n.created_at)}
+                          </div>
+                        </div>
+                        {!n.is_read && (
+                          <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#818cf8', flexShrink: 0, marginTop: 5 }} />
+                        )}
+                      </Link>
+                    ))
+                  )}
+                </div>
+                <div className="nav-notif-foot">
+                  <Link
+                    href="/notifications"
+                    onClick={() => setNotifOpen(false)}
+                    style={{ fontSize: 12.5, fontWeight: 600, color: '#818cf8', textDecoration: 'none' }}
+                  >
+                    Lihat semua
+                  </Link>
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="nav-profile-wrap" ref={profileRef} style={{ position: 'relative' }}>

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useRef } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
+import { useQueryClient } from '@tanstack/react-query'
 import { Search, Clock, ExternalLink, Calendar, Loader2, X, AlertTriangle, Languages, Share2, Sparkles, MessageCircle, Globe, BookOpen } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAuth } from '@/app/contexts/AuthContext'
@@ -15,9 +16,16 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
   
+interface ExploreCacheData {
+  results: any[]
+  hasMore: boolean
+  nextPage: number
+}
+
 export default function ExplorePage() {
   const router = useRouter()
   const searchParams = useSearchParams()
+  const queryClient = useQueryClient()
   
   // State
   const [contents, setContents] = useState<any[]>([])
@@ -29,14 +37,17 @@ export default function ExplorePage() {
   
   const observerRef = useRef<HTMLDivElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
+  const isFirstRender = useRef(true)
 
   // Fetch news content from Spaceflight News API
-  const fetchExploreContent = useCallback(async (reset = false) => {
+  const fetchExploreContent = useCallback(async (reset = false, silent = false) => {
     try {
       if (reset) {
-        setLoading(true)
-        setPage(0)
-        setHasMore(true)
+        if (!silent) {
+          setLoading(true)
+          setPage(0)
+          setHasMore(true)
+        }
       } else {
         setLoadingMore(true)
       }
@@ -50,40 +61,85 @@ export default function ExplorePage() {
       if (!res.ok) throw new Error('API Error')
       const data = await res.json()
 
+      const results = data.results || []
+      const nextHasMore = data.next !== null
+
       if (reset) {
-        setContents(data.results || [])
+        setContents(results)
+        queryClient.setQueryData<ExploreCacheData>(['explore-news', searchQuery], {
+          results,
+          hasMore: nextHasMore,
+          nextPage: 1,
+        })
       } else {
-        setContents(prev => [...prev, ...(data.results || [])])
+        setContents(prev => [...prev, ...results])
       }
 
-      setHasMore(data.next !== null)
+      setHasMore(nextHasMore)
       setPage(prev => reset ? 1 : prev + 1)
       
     } catch (error: any) {
       if (error?.name !== 'AbortError') {
         console.error('Error fetching news:', error)
-        toast.error('Gagal memuat berita luar angkasa')
+        if (!silent) {
+          toast.error('Gagal memuat berita luar angkasa')
+        }
       }
     } finally {
       setLoading(false)
       setLoadingMore(false)
     }
-  }, [searchQuery, page])
+  }, [searchQuery, page, queryClient])
 
   // Initial load
   useEffect(() => {
-    fetchExploreContent(true)
+    const cached = queryClient.getQueryData<ExploreCacheData>(['explore-news', searchQuery])
+    if (cached) {
+      setContents(cached.results)
+      setHasMore(cached.hasMore)
+      setPage(cached.nextPage)
+      setLoading(false)
+
+      const state = queryClient.getQueryState(['explore-news', searchQuery])
+      const isStale = !state || state.isInvalidated || Date.now() - state.dataUpdatedAt > 5 * 60 * 1000
+      if (isStale) {
+        fetchExploreContent(true, true)
+      }
+    } else {
+      fetchExploreContent(true)
+    }
   }, [])
 
   // Refresh when filters change
   useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false
+      return
+    }
+
+    const cached = queryClient.getQueryData<ExploreCacheData>(['explore-news', searchQuery])
+    if (cached) {
+      setContents(cached.results)
+      setHasMore(cached.hasMore)
+      setPage(cached.nextPage)
+      setLoading(false)
+    }
+
     const timer = setTimeout(() => {
-      fetchExploreContent(true)
+      if (cached) {
+        const state = queryClient.getQueryState(['explore-news', searchQuery])
+        const isStale = !state || state.isInvalidated || Date.now() - state.dataUpdatedAt > 5 * 60 * 1000
+        if (isStale) {
+          fetchExploreContent(true, true)
+        }
+      } else {
+        fetchExploreContent(true)
+      }
       
       const params = new URLSearchParams()
       if (searchQuery) params.set('q', searchQuery)
-      
-      router.push(`/explore?${params.toString()}`)
+      const qs = params.toString()
+      router.push(qs ? `/explore?${qs}` : '/explore')
     }, 300)
 
     return () => clearTimeout(timer)
@@ -182,11 +238,15 @@ export default function ExplorePage() {
           })
         ])
 
+        if (!titleRes.ok || !summaryRes.ok) {
+          throw new Error('Translation failed')
+        }
+
         const titleData = await titleRes.json()
         const summaryData = await summaryRes.json()
 
-        setTranslatedTitle(titleData.translated)
-        setTranslatedSummary(summaryData.translated)
+        setTranslatedTitle(titleData.translated || item.title)
+        setTranslatedSummary(summaryData.translated || item.summary)
       } catch (error) {
         toast.error('Gagal menerjemahkan berita')
       } finally {

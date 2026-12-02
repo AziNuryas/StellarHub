@@ -76,7 +76,7 @@ export async function GET(request: Request) {
 
     // ✅ FIX: Redirect ke next param (default /feed)
     // next param di-set dari login page lewat redirectTo
-    const redirectTo = next.startsWith('/') ? next : '/feed'
+    const redirectTo = next.startsWith('/') && !next.startsWith('//') ? next : '/feed'
     const response = NextResponse.redirect(new URL(redirectTo, requestUrl.origin))
     response.headers.set('Cache-Control', 'no-store, must-revalidate')
     return response

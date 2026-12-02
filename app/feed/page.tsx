@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { createNotification } from '@/lib/notifications';
 import { toast } from 'sonner';
 import { useAuth } from '@/app/contexts/AuthContext';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -338,7 +339,7 @@ function FollowBtn({me,target}:{me:string|null;target:string}) {
   const toggle=async(e:React.MouseEvent)=>{
     e.preventDefault();e.stopPropagation();
     if(following){await supabase.from('follows').delete().eq('follower_id',me).eq('following_id',target);setFollowing(false);toast.success('Unfollowed');}
-    else{await supabase.from('follows').insert({follower_id:me,following_id:target});setFollowing(true);toast.success('Following! 🚀');}
+    else{const {error}=await supabase.from('follows').insert({follower_id:me,following_id:target});if(!error){setFollowing(true);toast.success('Following! 🚀');void createNotification({supabase,userId:target,actorId:me,type:'follow',message:'mulai mengikuti Anda'});}}
   };
   return (
     <button onClick={toggle} className={`ifollow${following?' ifollow-on':''}`}>
@@ -1103,15 +1104,18 @@ export default function FeedPage() {
 
   const handleLike=async(postId:string)=>{
     if(!user){toast.error('Sign in to like');return;}
+    const post = posts.find(p=>p.id===postId);
+    const alreadyLiked = post?.likes?.some(l=>l.user_id===user.id) ?? false;
     setPosts(prev=>prev.map(p=>{if(p.id!==postId)return p;const a=p.likes.some(l=>l.user_id===user.id);return{...p,likes:a?p.likes.filter(l=>l.user_id!==user.id):[...p.likes,{id:'opt',user_id:user.id}]};}));
-    try{const{data:ex}=await supabase.from('likes').select('id').eq('post_id',postId).eq('user_id',user.id).single();if(ex)await supabase.from('likes').delete().eq('id',ex.id);else await supabase.from('likes').insert({post_id:postId,user_id:user.id});}catch{fetchPosts();}
+    try{const{data:ex}=await supabase.from('likes').select('id').eq('post_id',postId).eq('user_id',user.id).single();if(ex)await supabase.from('likes').delete().eq('id',ex.id);else{const {error}=await supabase.from('likes').insert({post_id:postId,user_id:user.id});if(!error && !alreadyLiked)void createNotification({supabase,userId:post?.user_id,actorId:user.id,type:'like',postId,message:'menyukai postingan Anda'});}}catch{fetchPosts();}
   };
 
   const handleComment=async(postId:string,text:string)=>{
     if(!user){toast.error('Sign in to comment');return;}
+    const post = posts.find(p=>p.id===postId);
     const opt:Comment={id:'opt-'+Date.now(),content:text,created_at:new Date().toISOString(),user_id:user.id,post_id:postId,profiles:{username:user.username||user.email?.split('@')[0]||'You',avatar_url:null}};
     setPosts(prev=>prev.map(p=>p.id!==postId?p:{...p,comments:[...(p.comments||[]),opt]}));
-    try{const{error}=await supabase.from('comments').insert({post_id:postId,user_id:user.id,content:text});if(error)throw error;}catch{toast.error('Failed');fetchPosts();}
+    try{const {data: ins, error} = await supabase.from('comments').insert({post_id:postId,user_id:user.id,content:text}).select('id').single(); if (error) throw error;void createNotification({supabase,userId:post?.user_id,actorId:user.id,type:'comment',postId,commentId:ins?.id??null,message:'berkomentar pada postingan Anda'});}catch{toast.error('Failed');fetchPosts();}
   };
 
   const handleDelete=async(postId:string)=>{

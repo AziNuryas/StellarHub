@@ -31,10 +31,9 @@ export default function NASAPage() {
   const fetchAPOD = async (date?: string) => {
     setApiStatus('loading');
     try {
-      const apiKey = process.env.NEXT_PUBLIC_NASA_API_KEY || 'DEMO_KEY';
-      const url = date 
-        ? `https://api.nasa.gov/planetary/apod?api_key=${apiKey}&date=${date}`
-        : `https://api.nasa.gov/planetary/apod?api_key=${apiKey}`;
+      const url = date
+        ? `/api/nasa/apod?date=${encodeURIComponent(date)}`
+        : `/api/nasa/apod`;
       
       const response = await fetch(url);
       

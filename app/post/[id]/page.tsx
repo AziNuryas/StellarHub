@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import { createNotification } from '@/lib/notifications';
 import { toast } from 'sonner';
 import Link from 'next/link';
 import { ArrowLeft, Heart, MessageCircle, Share2, Bookmark, Clock, User } from 'lucide-react';
@@ -25,6 +26,13 @@ export default function PostDetailPage() {
     fetchPost();
     checkAuth();
   }, [postId]);
+
+  useEffect(() => {
+    if (post && user) {
+      const liked = post.likes?.some((l: any) => l.user_id === user.id);
+      setIsLiked(!!liked);
+    }
+  }, [post, user]);
 
   const checkAuth = async () => {
     const { data: { user } } = await supabase.auth.getUser();
@@ -77,9 +85,10 @@ export default function PostDetailPage() {
         setIsLiked(false);
         toast.success('Like dihapus');
       } else {
-        await supabase
+        const { error } = await supabase
           .from('likes')
           .insert({ post_id: postId, user_id: user.id });
+        if (!error) void createNotification({ supabase, userId: post?.user_id, actorId: user.id, type: 'like', postId, message: 'menyukai postingan Anda' });
         setIsLiked(true);
         toast.success('Berhasil like! ❤️');
       }

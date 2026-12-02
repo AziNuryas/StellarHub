@@ -44,7 +44,7 @@ export async function fetchNASANews(): Promise<any> {
 }
 
 export async function fetchMarsWeather(): Promise<any> {
-  const url = new URL('/insight_weather/', NASA_BASE_URL.replace('api.', 'api.nasa.gov/'))
+  const url = new URL('/insight_weather/', NASA_BASE_URL)
   url.searchParams.set('api_key', NASA_API_KEY)
   url.searchParams.set('feedtype', 'json')
   url.searchParams.set('ver', '1.0')
