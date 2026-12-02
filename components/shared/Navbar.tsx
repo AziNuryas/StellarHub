@@ -92,6 +92,7 @@ function MainNav({ user, logout }: any) {
     { label: 'Feed', href: '/feed', icon: Home },
     { label: 'Explore', href: '/explore', icon: Compass },
     { label: 'NASA', href: '/nasa', icon: Telescope },
+    { label: 'Sky', href: '/sky', icon: Moon },
   ]
 
   useEffect(() => {
