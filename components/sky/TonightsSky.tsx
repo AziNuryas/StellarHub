@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Moon, Sunrise, Sunset, Sparkles, MapPin, Loader2 } from 'lucide-react'
 import { computeTonight, DEFAULT_LOCATION, type ObserverLocation, type TonightSky } from '@/lib/sky/events'
 
@@ -11,6 +11,15 @@ function fmtTime(iso: string | null): string {
   } catch {
     return '—'
   }
+}
+
+function Metric({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
+  return (
+    <div className="rounded-2xl border border-[var(--border-2)] bg-[var(--bg-elevated)] p-4">
+      <div className="flex items-center gap-2 text-[11px] font-medium text-[var(--text-muted)]">{icon} {label}</div>
+      <div className="mt-2 text-[15px] font-semibold text-[var(--text)]">{children}</div>
+    </div>
+  )
 }
 
 export function TonightsSky() {
@@ -44,59 +53,64 @@ export function TonightsSky() {
   const illum = data?.moon.illuminationPercent ?? 0
 
   return (
-    <section className="rounded-2xl border border-white/10 bg-gradient-to-br from-[#0b1020] to-[#09090b] p-5">
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-2">
-          <Sparkles size={18} className="text-indigo-300" />
-          <h2 className="text-base font-bold text-white">Tonight&apos;s Sky</h2>
-          <span className="text-[11px] text-zinc-500">Malam ini</span>
+    <section className="rounded-3xl border border-[var(--border)] bg-[var(--bg-surface)] p-4 sm:p-6">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--accent-dim)] text-[var(--accent)]">
+            <Sparkles size={16} />
+          </span>
+          <div>
+            <h2 className="text-sm font-bold text-[var(--text)]">Ringkasan langit</h2>
+            <p className="text-[11px] text-[var(--text-muted)]">Malam ini · dihitung secara lokal</p>
+          </div>
         </div>
         <button
+          type="button"
           onClick={useMyLocation}
-          className="flex items-center gap-1.5 text-[11px] text-zinc-300 hover:text-white border border-white/10 rounded-lg px-2 py-1"
+          className="flex min-h-9 items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs text-[var(--text-2)] transition-colors hover:text-[var(--text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
           title="Gunakan lokasi perangkat"
+          aria-label={location === DEFAULT_LOCATION ? 'Gunakan lokasi perangkat' : `Lokasi dipilih ${location.latitude.toFixed(1)}, ${location.longitude.toFixed(1)}; ubah ke lokasi perangkat`}
         >
-          {locating ? <Loader2 size={12} className="animate-spin" /> : <MapPin size={12} />}
-          {location === DEFAULT_LOCATION ? 'Lokasi saya' : `${location.latitude.toFixed(1)}, ${location.longitude.toFixed(1)}`}
+          {locating ? <Loader2 size={13} className="animate-spin" /> : <MapPin size={13} />}
+          <span>{locating ? 'Mencari lokasi…' : location === DEFAULT_LOCATION ? 'Gunakan lokasi saya' : `${location.latitude.toFixed(1)}°, ${location.longitude.toFixed(1)}°`}</span>
         </button>
       </div>
 
       {!data ? (
-        <div className="text-zinc-500 text-sm">Menghitung langit…</div>
+        <div className="rounded-2xl border border-[var(--border-2)] bg-[var(--bg-elevated)] px-4 py-8 text-center text-sm text-[var(--text-muted)]">
+          Menghitung kondisi langit…
+        </div>
       ) : (
         <>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="rounded-xl bg-white/5 p-3">
-              <div className="flex items-center gap-1.5 text-zinc-400 text-[11px] mb-1"><Moon size={12} /> Fase bulan</div>
-              <div className="text-white text-sm font-semibold">{data.moon.phaseName}</div>
-              <div className="text-zinc-400 text-[11px] mt-0.5">{illum}% terang</div>
-            </div>
-            <div className="rounded-xl bg-white/5 p-3">
-              <div className="flex items-center gap-1.5 text-zinc-400 text-[11px] mb-1"><Sunrise size={12} /> Matahari terbit</div>
-              <div className="text-white text-sm font-semibold">{fmtTime(data.sun.sunrise)}</div>
-            </div>
-            <div className="rounded-xl bg-white/5 p-3">
-              <div className="flex items-center gap-1.5 text-zinc-400 text-[11px] mb-1"><Sunset size={12} /> Matahari terbenam</div>
-              <div className="text-white text-sm font-semibold">{fmtTime(data.sun.sunset)}</div>
-            </div>
-            <div className="rounded-xl bg-white/5 p-3">
-              <div className="flex items-center gap-1.5 text-zinc-400 text-[11px] mb-1"><Moon size={12} /> Bulan terbit/terbenam</div>
-              <div className="text-white text-sm font-semibold">{fmtTime(data.moon.moonrise)} / {fmtTime(data.moon.moonset)}</div>
-            </div>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Metric icon={<Moon size={13} className="text-[var(--accent)]" />} label="Fase bulan">
+              <div>{data.moon.phaseName}</div>
+              <div className="mt-0.5 text-xs font-normal text-[var(--text-muted)]">{illum}% terang</div>
+            </Metric>
+            <Metric icon={<Sunrise size={13} className="text-amber-300" />} label="Matahari terbit">
+              {fmtTime(data.sun.sunrise)}
+            </Metric>
+            <Metric icon={<Sunset size={13} className="text-orange-300" />} label="Matahari terbenam">
+              {fmtTime(data.sun.sunset)}
+            </Metric>
+            <Metric icon={<Moon size={13} className="text-sky-300" />} label="Bulan terbit / terbenam">
+              {fmtTime(data.moon.moonrise)} <span className="font-normal text-[var(--text-muted)]">/</span> {fmtTime(data.moon.moonset)}
+            </Metric>
           </div>
 
-          <p className="text-[11px] text-zinc-500 mt-3">
-            Perkiraan lokal UTC; kondisi cuaca &amp; ketinggian lokasi memengaruhi visibilitas. Data dihitung offline (astronomy-engine).
+          <p className="mt-4 border-t border-[var(--border-2)] pt-3 text-[11px] leading-5 text-[var(--text-muted)]">
+            Perkiraan astronomi untuk lokasi terpilih. Cuaca dan kondisi atmosfer setempat dapat memengaruhi visibilitas.
           </p>
 
           {data.tonightEvents.length > 0 && (
-            <div className="mt-4 border-t border-white/5 pt-3">
-              <div className="text-[11px] uppercase tracking-wide text-zinc-500 mb-2">Malam ini</div>
+            <div className="mt-4 border-t border-[var(--border-2)] pt-3">
+              <div className="mb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--text-muted)]">Malam ini</div>
               <ul className="space-y-1.5">
                 {data.tonightEvents.map(e => (
-                  <li key={e.id} className="text-sm text-zinc-200">
-                    <span className="text-indigo-300">●</span> <span className="font-medium text-white">{e.title}</span>
-                    <span className="text-zinc-400"> — {e.note}</span>
+                  <li key={e.id} className="text-[13px] leading-6 text-[var(--text-2)]">
+                    <span className="mr-1.5 text-[var(--accent)]">●</span>
+                    <span className="font-medium text-[var(--text)]">{e.title}</span>
+                    <span className="text-[var(--text-muted)]"> — {e.note}</span>
                   </li>
                 ))}
               </ul>

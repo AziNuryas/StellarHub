@@ -49,6 +49,22 @@ function timeAgo(d:string) {
 const PALETTES=[['#7c3aed','#4f46e5'],['#0ea5e9','#06b6d4'],['#ec4899','#f43f5e'],['#10b981','#059669'],['#f59e0b','#f97316'],['#8b5cf6','#a855f7']];
 const pal=(n='')=>PALETTES[(n.charCodeAt(0)||65)%PALETTES.length];
 
+function withTimeout(promise: PromiseLike<any>, ms: number, message: string): Promise<any> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(message)), ms);
+    Promise.resolve(promise).then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      }
+    );
+  });
+}
+
 function Avatar({name='A',size=40,url,verified=false}:{name?:string;size?:number;url?:string|null;verified?:boolean}) {
   const [err,setErr]=useState(false);
   const [c1,c2]=pal(name);
@@ -555,7 +571,7 @@ function PostCard({post,me,onLike,onComment,onDelete,onBookmark,bookmarked}:{
 /* ════════════════════════════════════════════
    COMPOSE BOX
 ════════════════════════════════════════════ */
-function ComposeBox({user, initialContent = '', initialImgUrl = '', onPost}:{user:any; initialContent?:string; initialImgUrl?:string; onPost:(c:string,f:File[],u:string[])=>Promise<void>}) {
+function ComposeBox({user, initialContent = '', initialImgUrl = '', onPost}:{user:any; initialContent?:string; initialImgUrl?:string; onPost:(c:string,f:File[],u:string[])=>Promise<boolean>}) {
   const [content,setContent]=useState(initialContent);
   const [files,setFiles]=useState<File[]>([]);
   const [prevs,setPrevs]=useState<string[]>([]);
@@ -578,8 +594,15 @@ function ComposeBox({user, initialContent = '', initialImgUrl = '', onPost}:{use
   const clr=()=>{prevs.forEach(URL.revokeObjectURL);setFiles([]);setPrevs([]);setImgUrl('');};
   const submit=async()=>{
     if((!content.trim()&&!files.length&&!imgUrl)||busy)return;
-    setBusy(true);await onPost(content.trim(),files,imgUrl?[imgUrl]:[]);
-    setContent('');clr();setBusy(false);setFocused(false);
+    setBusy(true);
+    try {
+      const succeeded = await onPost(content.trim(),files,imgUrl?[imgUrl]:[]);
+      if (succeeded) {
+        setContent('');clr();setFocused(false);
+      }
+    } finally {
+      setBusy(false);
+    }
   };
   const uname=user?.username||user?.email?.split('@')[0]||'You';
   const can=!!user&&!busy&&(!!content.trim()||!!files.length||!!imgUrl);
@@ -981,6 +1004,8 @@ html{scroll-behavior:smooth}body{overflow-x:hidden}
 .scroll-top:hover{transform:scale(1.1) translateY(-2px)}
 @keyframes fUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
 .empty{text-align:center;padding:60px 24px;background:var(--card);border:1px solid var(--border);border-radius:24px}
+.empty-retry{display:inline-flex;align-items:center;justify-content:center;padding:9px 20px;border-radius:50px;border:1px solid rgba(129,140,248,.3);background:rgba(129,140,248,.1);color:var(--accent);font-size:13px;font-weight:700;cursor:pointer;font-family:'DM Sans',sans-serif;transition:background .2s}
+.empty-retry:hover{background:rgba(129,140,248,.18)}
 @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){*{animation:none !important;transition-duration:.01ms !important}}
@@ -996,6 +1021,7 @@ export default function FeedPage() {
   const router = useRouter();
   const [posts,setPosts]=useState<Post[]>([]);
   const [loading,setLoading]=useState(true);
+  const [loadError,setLoadError]=useState<string|null>(null);
   const [tab,setTab]=useState('latest');
   const [scrollTop,setScrollTop]=useState(false);
   const [newCount,setNewCount]=useState(0);
@@ -1022,6 +1048,7 @@ export default function FeedPage() {
   const fetchPosts = async () => {
     try {
       setLoading(true);
+      setLoadError(null);
       console.log('Fetching posts...');
       
       const queryPromise = supabase.from('posts')
@@ -1029,26 +1056,30 @@ export default function FeedPage() {
         .order('created_at', { ascending: false })
         .limit(15);
 
-      // Force a 10-second timeout on the query
-      const { data, error } = await Promise.race([
-        queryPromise,
-        new Promise<any>((_, reject) => setTimeout(() => reject(new Error('Query timeout after 10s')), 10000))
-      ]);
+      const { data, error } = await withTimeout(queryPromise, 10000, 'Query timeout after 10s');
       
       console.log('Fetch complete', { dataLength: data?.length, error });
       
       if (error) {
         // Fallback for missing post_images
-        const fallback = await supabase.from('posts')
-          .select('*, profiles(username, avatar_url), likes(id, user_id), comments(id, content, created_at, user_id, post_id, profiles(username, avatar_url))')
-          .order('created_at', { ascending: false })
-          .limit(15);
+        const fallback = await withTimeout(
+          supabase.from('posts')
+            .select('*, profiles(username, avatar_url), likes(id, user_id), comments(id, content, created_at, user_id, post_id, profiles(username, avatar_url))')
+            .order('created_at', { ascending: false })
+            .limit(15),
+          10000,
+          'Fallback query timeout after 10s'
+        );
         if (fallback.error) {
           // Simplest fallback in case relationships are entirely missing
-          const simple = await supabase.from('posts')
-            .select('*')
-            .order('created_at', { ascending: false })
-            .limit(15);
+          const simple = await withTimeout(
+            supabase.from('posts')
+              .select('*')
+              .order('created_at', { ascending: false })
+              .limit(15),
+            10000,
+            'Simple query timeout after 10s'
+          );
           if (simple.error) throw simple.error;
           setPosts(simple.data || []);
         } else {
@@ -1059,22 +1090,18 @@ export default function FeedPage() {
       }
     } catch (e: any) {
       console.error("Feed error:", e);
-      if (e.message && e.message.includes('timeout')) {
-        toast.error('Koneksi terputus/lambat. Memuat ulang sistem...');
-        if (typeof window !== 'undefined') {
-          Object.keys(localStorage).forEach(k => { if(k.startsWith('sb-')||k.startsWith('supabase')) localStorage.removeItem(k) });
-          setTimeout(() => window.location.reload(), 2000);
-        }
-      } else {
-        toast.error('Gagal memuat postingan');
-      }
+      const message = e?.message?.toLowerCase().includes('timeout')
+        ? 'Feed membutuhkan waktu terlalu lama untuk dimuat. Periksa koneksi, lalu coba lagi.'
+        : 'Feed gagal dimuat. Periksa koneksi, lalu coba lagi.';
+      setLoadError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
   };
 
   const handlePost=async(content:string,imgFiles:File[],imageUrls:string[])=>{
-    if(!user){toast.error('Sign in first');return;}
+    if(!user){toast.error('Sign in first');return false;}
     try{
       console.log('Posting...', {content});
       
@@ -1098,8 +1125,15 @@ export default function FeedPage() {
         if(urls.length===1)await supabase.from('posts').update({image_url:urls[0]}).eq('id',pd.id);
         await supabase.from('post_images').insert(urls.map((url,i)=>({post_id:pd.id,url,order_index:i})));
       }
-      toast.success('Posted! 🚀');fetchPosts();
-    }catch(e:any){toast.error(e?.message||'Failed');}
+      toast.success('Posted! 🚀');fetchPosts();return true;
+    }catch(e:any){
+      if(e?.message?.toLowerCase().includes('timeout')) {
+        toast.error('Hasil posting belum pasti—post mungkin sudah tersimpan. Periksa feed sebelum mencoba lagi.');
+      } else {
+        toast.error(e?.message||'Failed');
+      }
+      return false;
+    }
   };
 
   const handleLike=async(postId:string)=>{
@@ -1145,10 +1179,12 @@ export default function FeedPage() {
             initialContent={searchParams?.get('share_text') || ''} 
             initialImgUrl={searchParams?.get('share_image') || ''}
             onPost={async (c, f, u) => {
-              await handlePost(c, f, u);
+              const succeeded = await handlePost(c, f, u);
+              if (!succeeded) return false;
               if (searchParams?.has('share_text')) {
                 router.replace('/feed', { scroll: false });
               }
+              return true;
             }}
           />
           {newCount>0&&(
@@ -1157,6 +1193,12 @@ export default function FeedPage() {
             </div>
           )}
           <Tabs tab={tab} set={setTab}/>
+          {loadError && posts.length > 0 && !loading && (
+            <div style={{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap',padding:'10px 14px',marginBottom:14,borderRadius:12,background:'rgba(245,158,11,0.08)',border:'1px solid rgba(245,158,11,0.25)'}}>
+              <span style={{fontSize:13,color:'var(--txt2)',flex:1,minWidth:200}}>{loadError}</span>
+              <button className="empty-retry" onClick={()=>void fetchPosts()}>Coba Lagi</button>
+            </div>
+          )}
           {loading?(
             <>{[0,1,2].map(i=>(
               <div key={i} className="pcard" style={{padding:'20px 22px',marginBottom:12}}>
@@ -1164,22 +1206,20 @@ export default function FeedPage() {
                 <div className="sk" style={{width:'100%',height:13,borderRadius:6,marginBottom:8}}/><div className="sk" style={{width:'72%',height:13,borderRadius:6,marginBottom:16}}/><div className="sk" style={{width:'100%',paddingTop:'45%',borderRadius:12}}/>
               </div>
             ))}</>
+          ):loadError && posts.length===0?(
+            <div className="empty" style={{background:'rgba(129,140,248,0.05)',border:'1px dashed rgba(129,140,248,0.3)',padding:40,borderRadius:24,textAlign:'center'}}>
+              <span style={{fontSize:50,marginBottom:16,display:'block'}}>📡</span>
+              <h3 style={{fontSize:'1.35rem',fontWeight:700,color:'var(--txt)',fontFamily:"'Archivo Black',sans-serif",marginBottom:8}}>Feed Belum Bisa Dimuat</h3>
+              <p style={{fontSize:14,color:'var(--muted)',lineHeight:1.65,marginBottom:20}}>{loadError}</p>
+              <button className="empty-retry" onClick={()=>void fetchPosts()}>Coba Lagi</button>
+            </div>
           ):visible.length===0?(
             <div className="empty" style={{background:'rgba(129,140,248,0.05)',border:'1px dashed rgba(129,140,248,0.3)',padding:40,borderRadius:24,textAlign:'center'}}>
               <span style={{fontSize:50,marginBottom:16,display:'block',animation:'float 3s ease-in-out infinite'}}>🌌</span>
-              <h3 style={{fontSize:'1.35rem',fontWeight:700,color:'var(--txt)',fontFamily:"'Archivo Black',sans-serif",marginBottom:8}}>Feed Kosong (0 Posts)</h3>
+              <h3 style={{fontSize:'1.35rem',fontWeight:700,color:'var(--txt)',fontFamily:"'Archivo Black',sans-serif",marginBottom:8}}>Belum Ada Postingan</h3>
               <p style={{fontSize:14,color:'var(--muted)',lineHeight:1.65,marginBottom:20}}>
-                Aplikasi berhasil terhubung ke database, tapi Supabase mengembalikan 0 data.
+                Jadilah yang pertama membagikan penemuan kosmikmu ke komunitas.
               </p>
-              
-
-              <div style={{background:'rgba(255,100,100,0.1)',padding:16,borderRadius:12,textAlign:'left',display:'inline-block'}}>
-                <strong style={{color:'#ff6b6b',display:'block',marginBottom:8}}>🚨 Cek 2 Hal Ini di Supabase:</strong>
-                <ol style={{color:'#f8b4b4',fontSize:13,margin:0,paddingLeft:20,lineHeight:1.6}}>
-                  <li>Apakah tabel <b>posts</b> kamu memang masih kosong? (Coba buat post baru)</li>
-                  <li>Apakah <b>Row Level Security (RLS)</b> di tabel posts memblokir akses baca? (Coba Disable RLS sementara di Supabase)</li>
-                </ol>
-              </div>
             </div>
           ):(
             visible.map(p=>(

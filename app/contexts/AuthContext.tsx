@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { applyAuthStateEvent } from '@/lib/auth/auth-state.mjs'
 import { useRouter, usePathname } from 'next/navigation'
 
 interface User {
@@ -52,6 +53,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const [supabase] = useState(() => createClient())
   const isMountedRef = useRef(true)
+  const authEventRef = useRef(0)
 
   const saveUserToLocalStorage = (userData: User | null) => {
     if (typeof window !== 'undefined') {
@@ -65,7 +67,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
+  const userFromSession = (sessionUser: any): User => ({
+    id: sessionUser.id,
+    email: sessionUser.email || '',
+    username:
+      sessionUser.user_metadata?.username ||
+      sessionUser.email?.split('@')[0] ||
+      'User',
+    avatar_url:
+      sessionUser.user_metadata?.avatar_url ||
+      `https://ui-avatars.com/api/?name=${sessionUser.email?.split('@')[0]}&background=random`,
+  })
+
   const buildUserData = async (sessionUser: any): Promise<User> => {
+    const fallback = userFromSession(sessionUser)
     const { data: profile } = await supabase
       .from('profiles')
       .select('*')
@@ -73,17 +88,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       .single()
 
     return {
-      id: sessionUser.id,
-      email: sessionUser.email || '',
-      username:
-        profile?.username ||
-        sessionUser.user_metadata?.username ||
-        sessionUser.email?.split('@')[0] ||
-        'User',
-      avatar_url:
-        profile?.avatar_url ||
-        sessionUser.user_metadata?.avatar_url ||
-        `https://ui-avatars.com/api/?name=${sessionUser.email?.split('@')[0]}&background=random`,
+      ...fallback,
+      username: profile?.username || fallback.username,
+      avatar_url: profile?.avatar_url || fallback.avatar_url,
     }
   }
 
@@ -150,23 +157,44 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     
     checkAuth()
 
+    const scheduleProfileRefresh = (sessionUser: any) => {
+      const version = ++authEventRef.current
+      // Supabase invokes auth callbacks while holding its internal auth lock.
+      // Defer the profile query to a macrotask so the lock is released first;
+      // awaiting it inside the callback deadlocks every request needing auth.
+      setTimeout(() => {
+        if (!mounted || version !== authEventRef.current) return
+        void buildUserData(sessionUser)
+          .then((userData) => {
+            if (!mounted || version !== authEventRef.current) return
+            setUser(userData)
+            saveUserToLocalStorage(userData)
+          })
+          .catch((error) => {
+            console.error('Profile refresh error:', error)
+          })
+      }, 0)
+    }
+
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (event: string, session: any) => {
+      (event: string, session: any) => {
         console.log('Auth event:', event)
         
         if (!mounted) return
 
-        if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
-          if (session?.user) {
-            const userData = await buildUserData(session.user)
-            if (!mounted) return
+        applyAuthStateEvent(event, session, {
+          onUser: (sessionUser: any) => {
+            const userData = userFromSession(sessionUser)
             setUser(userData)
             saveUserToLocalStorage(userData)
-          }
-        } else if (event === 'SIGNED_OUT') {
-          setUser(null)
-          clearAllAuthStorage()
-        }
+          },
+          onSignedOut: () => {
+            authEventRef.current += 1
+            setUser(null)
+            clearAllAuthStorage()
+          },
+          scheduleProfileRefresh,
+        })
       }
     )
 

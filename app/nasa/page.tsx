@@ -12,6 +12,7 @@ import { TodayHero } from '@/components/nasa/TodayHero'
 import { APODCard } from '@/components/nasa/APODCard'
 import { Lightbox } from '@/components/nasa/Lightbox'
 import { readJsonResponse } from '@/lib/nasa/read-json-response.mjs'
+import { shouldUseCachedApod } from '@/lib/nasa/apod-cache-policy.mjs'
 
 /* ══════════════════════════════════════════════
    TYPES
@@ -90,7 +91,8 @@ async function translateText(text: string): Promise<string> {
 interface NasaInitialCache {
   items: APODItem[]
   oldestDate: string
-  sourceStatus: 'live' | 'stale-cache'
+  sourceStatus: 'live' | 'stale-cache' | 'fallback'
+  error?: string | null
 }
 
 export default function NasaPage() {
@@ -210,6 +212,7 @@ export default function NasaPage() {
           items: apods,
           oldestDate,
           sourceStatus: nextSourceStatus,
+          error: null,
         })
       } else {
         throw new Error('Data APOD tidak tersedia saat ini.')
@@ -221,7 +224,13 @@ export default function NasaPage() {
       setSourceStatus('fallback')
       oldestDateRef.current = ''
       setItems(FALLBACK_APOD_ITEMS)
-      toast.error(message)
+      queryClient.setQueryData<NasaInitialCache>(['nasa-apod-initial'], {
+        items: FALLBACK_APOD_ITEMS,
+        oldestDate: '',
+        sourceStatus: 'fallback',
+        error: message,
+      })
+      toast.warning('Data live NASA belum tersedia—menampilkan arsip kurasi.')
     } finally { 
       setLoadingAPOD(false) 
     }
@@ -270,14 +279,12 @@ export default function NasaPage() {
 
   useEffect(() => {
     const cached = queryClient.getQueryData<NasaInitialCache>(['nasa-apod-initial'])
-    if (
-      cached &&
-      cached.items?.length > 0 &&
-      (cached.sourceStatus === 'live' || cached.sourceStatus === 'stale-cache')
-    ) {
+    const cachedState = queryClient.getQueryState(['nasa-apod-initial'])
+    if (cached && shouldUseCachedApod(cached, cachedState?.dataUpdatedAt)) {
       setItems(cached.items)
       oldestDateRef.current = cached.oldestDate
       setSourceStatus(cached.sourceStatus)
+      setApiError(cached.error ?? null)
       setLoadingAPOD(false)
       return
     }
@@ -342,10 +349,14 @@ export default function NasaPage() {
               <div style={{ fontSize: 13, lineHeight: 1.5 }}>
                 <strong style={{ color: 'var(--text)' }}>
                   {sourceStatus === 'fallback'
-                    ? 'NASA API sedang gangguan — menampilkan data arsip kurasi.'
+                    ? 'Data live NASA sedang tidak tersedia — menampilkan arsip kurasi.'
                     : 'Menampilkan data cache terakhir karena NASA API sedang gangguan.'}
                 </strong>
-                {apiError && (
+                {sourceStatus === 'fallback' ? (
+                  <div style={{ color: 'var(--text-muted)', fontSize: 12, marginTop: 2 }}>
+                    Server tidak dapat menjangkau NASA saat ini. Data live akan dicoba lagi saat halaman dibuka kembali.
+                  </div>
+                ) : apiError && (
                   <div style={{ color: 'var(--text-muted)', fontSize: 12, marginTop: 2 }}>
                     {apiError}
                   </div>

@@ -50,11 +50,9 @@
 /* ═══════════════════════════════════════════════════════
    RESET
 ═══════════════════════════════════════════════════════ */
-*, *::before, *::after {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-}
+/* Box-sizing and zero margins/padding are already handled by Tailwind's
+   Preflight inside @layer base. Repeating them here unlayered would override
+   every Tailwind margin/padding utility (mx-auto, p-4, mb-3, ...). */
 
 html {
   scroll-behavior: smooth;
