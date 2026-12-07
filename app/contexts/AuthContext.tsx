@@ -34,6 +34,15 @@ function clearAllAuthStorage() {
       sessionStorage.removeItem(key)
     }
   })
+  // Session cookies (@supabase/ssr) — hanya dipanggil pada SIGNED_OUT / logout eksplisit.
+  if (typeof document !== 'undefined') {
+    document.cookie.split(';').forEach(cookie => {
+      const name = cookie.split('=')[0].trim()
+      if (name.startsWith('sb-') || name.startsWith('supabase') || name.startsWith('stellarhub')) {
+        document.cookie = `${name}=; Max-Age=0; path=/`
+      }
+    })
+  }
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {

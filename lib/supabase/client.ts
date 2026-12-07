@@ -1,3 +1,4 @@
+import { createBrowserClient } from '@supabase/ssr'
 import { createClient as createSupabaseClient } from '@supabase/supabase-js'
 
 declare global {
@@ -8,8 +9,13 @@ declare global {
 
 let browserClient: any = null;
 
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+const supabaseKey =
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+
 export function createClient() {
-  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+  if (!supabaseUrl || !supabaseKey) {
     console.error("CRITICAL ERROR: Supabase environment variables are missing on Vercel.");
     return new Proxy({}, {
       get: function(target, prop) {
@@ -20,39 +26,20 @@ export function createClient() {
     }) as any;
   }
   
-  // Return singleton if in browser to prevent navigator.locks deadlocks
+  // Return singleton in browser to prevent navigator.locks deadlocks
   if (typeof window !== 'undefined') {
     if (!browserClient) {
-      browserClient = createSupabaseClient(
-        process.env.NEXT_PUBLIC_SUPABASE_URL,
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-        {
-          auth: {
-            persistSession: true,
-            autoRefreshToken: true,
-            detectSessionInUrl: true,
-
-            storage: {
-              getItem: (key: string) => {
-                try { return window.localStorage.getItem(key) } catch(e) { return null }
-              },
-              setItem: (key: string, value: string) => {
-                try { window.localStorage.setItem(key, value) } catch(e) {}
-              },
-              removeItem: (key: string) => {
-                try { window.localStorage.removeItem(key) } catch(e) {}
-              }
-            }
-          },
-        }
-      );
+      // @supabase/ssr browser client: session persisted + refreshed in cookies,
+      // keeps server middleware + browser session in sync. (Replaces raw
+      // supabase-js localStorage client.) publishable key preferred; anon key fallback.
+      browserClient = createBrowserClient(supabaseUrl, supabaseKey);
     }
     return browserClient;
   }
 
-  // Always return fresh client on server
-  return createSupabaseClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-  )
+  // Server contexts: plain anonymous client (SSR session handled by
+  // lib/supabase/server + middleware); keep existing behavior.
+  return createSupabaseClient(supabaseUrl, supabaseKey, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  })
 }
