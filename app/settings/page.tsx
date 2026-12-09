@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
+import { changePasswordWithVerification } from '@/lib/auth/password-change.mjs';
 import { useAuth } from '@/app/contexts/AuthContext';
 import { useTheme } from '@/app/contexts/ThemeContext';
 import { toast } from 'sonner';
@@ -268,28 +269,19 @@ export default function SettingsPage() {
   const changePassword = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!passwordForm.current || !passwordForm.new || !passwordForm.confirm) {
-      toast.error('Semua field harus diisi');
-      return;
-    }
-    
-    if (passwordForm.new !== passwordForm.confirm) {
-      toast.error('Password baru tidak cocok');
-      return;
-    }
-    
-    if (passwordForm.new.length < 6) {
-      toast.error('Password minimal 6 karakter');
-      return;
-    }
-    
     setChangingPassword(true);
     try {
-      const { error } = await supabase.auth.updateUser({
-        password: passwordForm.new
+      const result = await changePasswordWithVerification(supabase, {
+        email: user?.email,
+        current: passwordForm.current,
+        newPassword: passwordForm.new,
+        confirm: passwordForm.confirm,
       });
       
-      if (error) throw error;
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
       
       toast.success('Password berhasil diubah!');
       setPasswordForm({ current: '', new: '', confirm: '' });
