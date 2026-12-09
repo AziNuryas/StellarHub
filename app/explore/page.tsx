@@ -7,6 +7,7 @@ import { Search, Clock, ExternalLink, Calendar, Loader2, X, AlertTriangle, Langu
 import { toast } from 'sonner'
 import { useAuth } from '@/app/contexts/AuthContext'
 import { createClient } from '@/lib/supabase/client'
+import { createLatestRequest } from '@/lib/async/latest-request.mjs'
 import {
   Dialog,
   DialogContent,
@@ -34,6 +35,7 @@ export default function ExplorePage() {
   const [hasMore, setHasMore] = useState(true)
   const [page, setPage] = useState(0)
   const [searchQuery, setSearchQuery] = useState(searchParams.get('q') || '')
+  const [requestGate] = useState(() => createLatestRequest())
   
   const observerRef = useRef<HTMLDivElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
@@ -41,6 +43,8 @@ export default function ExplorePage() {
 
   // Fetch news content from Spaceflight News API
   const fetchExploreContent = useCallback(async (reset = false, silent = false) => {
+    const requestId = requestGate.begin()
+
     try {
       if (reset) {
         if (!silent) {
@@ -60,6 +64,7 @@ export default function ExplorePage() {
       
       if (!res.ok) throw new Error('API Error')
       const data = await res.json()
+      if (!requestGate.isLatest(requestId)) return
 
       const results = data.results || []
       const nextHasMore = data.next !== null
@@ -79,6 +84,7 @@ export default function ExplorePage() {
       setPage(prev => reset ? 1 : prev + 1)
       
     } catch (error: any) {
+      if (!requestGate.isLatest(requestId)) return
       if (error?.name !== 'AbortError') {
         console.error('Error fetching news:', error)
         if (!silent) {
@@ -86,10 +92,12 @@ export default function ExplorePage() {
         }
       }
     } finally {
-      setLoading(false)
-      setLoadingMore(false)
+      if (requestGate.isLatest(requestId)) {
+        setLoading(false)
+        setLoadingMore(false)
+      }
     }
-  }, [searchQuery, page, queryClient])
+  }, [searchQuery, page, queryClient, requestGate])
 
   // Initial load
   useEffect(() => {
@@ -165,19 +173,17 @@ export default function ExplorePage() {
 
 
 
-  // Clear search
+  // Clear search — biarkan efek debounce yang memuat query baru
   const clearSearch = () => {
     setSearchQuery('')
     if (searchInputRef.current) {
       searchInputRef.current.value = ''
     }
-    fetchExploreContent(true)
   }
 
-  // Handle tag click
+  // Handle tag click — biarkan efek debounce yang memuat query baru
   const handleTagClick = (tag: string) => {
     setSearchQuery(`#${tag}`)
-    fetchExploreContent(true)
   }
 
   // Handle Share to Feed

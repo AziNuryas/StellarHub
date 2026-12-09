@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { createNotification } from '@/lib/notifications';
+import { createNotification } from '@/lib/notifications'
+import { applyLike } from '@/lib/posts/like-state.mjs';
 import { toast } from 'sonner';
 import { useAuth } from '@/app/contexts/AuthContext';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -354,8 +355,18 @@ function FollowBtn({me,target}:{me:string|null;target:string}) {
   if(!me||me===target||following===null) return null;
   const toggle=async(e:React.MouseEvent)=>{
     e.preventDefault();e.stopPropagation();
-    if(following){await supabase.from('follows').delete().eq('follower_id',me).eq('following_id',target);setFollowing(false);toast.success('Unfollowed');}
-    else{const {error}=await supabase.from('follows').insert({follower_id:me,following_id:target});if(!error){setFollowing(true);toast.success('Following! 🚀');void createNotification({supabase,userId:target,actorId:me,type:'follow',message:'mulai mengikuti Anda'});}}
+    try{
+      if(following){
+        const{error}=await supabase.from('follows').delete().eq('follower_id',me).eq('following_id',target);
+        if(error)throw error;
+        setFollowing(false);toast.success('Unfollowed');
+      }else{
+        const {error}=await supabase.from('follows').insert({follower_id:me,following_id:target});
+        if(error)throw error;
+        setFollowing(true);toast.success('Following! 🚀');
+        void createNotification({supabase,userId:target,actorId:me,type:'follow',message:'mulai mengikuti Anda'});
+      }
+    }catch{toast.error('Gagal memproses follow');}
   };
   return (
     <button onClick={toggle} className={`ifollow${following?' ifollow-on':''}`}>
@@ -1140,8 +1151,23 @@ export default function FeedPage() {
     if(!user){toast.error('Sign in to like');return;}
     const post = posts.find(p=>p.id===postId);
     const alreadyLiked = post?.likes?.some(l=>l.user_id===user.id) ?? false;
-    setPosts(prev=>prev.map(p=>{if(p.id!==postId)return p;const a=p.likes.some(l=>l.user_id===user.id);return{...p,likes:a?p.likes.filter(l=>l.user_id!==user.id):[...p.likes,{id:'opt',user_id:user.id}]};}));
-    try{const{data:ex}=await supabase.from('likes').select('id').eq('post_id',postId).eq('user_id',user.id).single();if(ex)await supabase.from('likes').delete().eq('id',ex.id);else{const {error}=await supabase.from('likes').insert({post_id:postId,user_id:user.id});if(!error && !alreadyLiked)void createNotification({supabase,userId:post?.user_id,actorId:user.id,type:'like',postId,message:'menyukai postingan Anda'});}}catch{fetchPosts();}
+    const nextLiked = !alreadyLiked;
+    setPosts(prev=>prev.map(p=>p.id===postId?applyLike(p,user.id,nextLiked):p));
+    try{
+      const{data:ex,error:findError}=await supabase.from('likes').select('id').eq('post_id',postId).eq('user_id',user.id).maybeSingle();
+      if(findError)throw findError;
+      if(ex){
+        const{error}=await supabase.from('likes').delete().eq('id',ex.id);
+        if(error)throw error;
+      }else{
+        const {error}=await supabase.from('likes').insert({post_id:postId,user_id:user.id});
+        if(error)throw error;
+        if(!alreadyLiked)void createNotification({supabase,userId:post?.user_id,actorId:user.id,type:'like',postId,message:'menyukai postingan Anda'});
+      }
+    }catch{
+      toast.error('Gagal memproses like');
+      void fetchPosts();
+    }
   };
 
   const handleComment=async(postId:string,text:string)=>{
@@ -1160,10 +1186,22 @@ export default function FeedPage() {
 
   const handleBookmark=async(postId:string)=>{
     if(!user){toast.error('Sign in to save');return;}
-    const saved=bookmarks.has(postId);
-    setBookmarks(prev=>{const n=new Set(prev);saved?n.delete(postId):n.add(postId);return n;});
-    if(saved){await supabase.from('bookmarks').delete().eq('user_id',user.id).eq('post_id',postId);toast.success('Removed from saved');}
-    else{await supabase.from('bookmarks').insert({user_id:user.id,post_id:postId,bookmark_type:'post'});toast.success('Saved! ✨');}
+    const nextSaved=!bookmarks.has(postId);
+    setBookmarks(prev=>{const n=new Set(prev);nextSaved?n.add(postId):n.delete(postId);return n;});
+    try{
+      if(nextSaved){
+        const{error}=await supabase.from('bookmarks').insert({user_id:user.id,post_id:postId,bookmark_type:'post'});
+        if(error)throw error;
+        toast.success('Saved! ✨');
+      }else{
+        const{error}=await supabase.from('bookmarks').delete().eq('user_id',user.id).eq('post_id',postId);
+        if(error)throw error;
+        toast.success('Removed from saved');
+      }
+    }catch{
+      setBookmarks(prev=>{const n=new Set(prev);nextSaved?n.delete(postId):n.add(postId);return n;});
+      toast.error('Gagal menyimpan');
+    }
   };
 
   const visible=tab==='trending'?[...posts].sort((a,b)=>((b.likes?.length??0)+(b.comments?.length??0))-((a.likes?.length??0)+(a.comments?.length??0))):posts;

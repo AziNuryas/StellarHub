@@ -102,14 +102,18 @@ function FollowModal({open,onClose,type,profileId,meId}:{open:boolean;onClose:()
 
   const toggle=async(tid:string)=>{
     if(!meId){toast.error('Sign in first');return;}
-    if(fState[tid]){
-      await supabase.from('follows').delete().eq('follower_id',meId).eq('following_id',tid);
-      setFState(p=>({...p,[tid]:false}));toast.success('Unfollowed');
-    } else {
-      const {error}=await supabase.from('follows').insert({follower_id:meId,following_id:tid});
-      if(!error)void createNotification({supabase, userId: tid, actorId: meId, type:'follow', message:'mulai mengikuti Anda'});
-      setFState(p=>({...p,[tid]:true}));toast.success('Following! 🚀');
-    }
+    try{
+      if(fState[tid]){
+        const{error}=await supabase.from('follows').delete().eq('follower_id',meId).eq('following_id',tid);
+        if(error)throw error;
+        setFState(p=>({...p,[tid]:false}));toast.success('Unfollowed');
+      } else {
+        const {error}=await supabase.from('follows').insert({follower_id:meId,following_id:tid});
+        if(error)throw error;
+        void createNotification({supabase, userId: tid, actorId: meId, type:'follow', message:'mulai mengikuti Anda'});
+        setFState(p=>({...p,[tid]:true}));toast.success('Following! 🚀');
+      }
+    }catch{toast.error('Gagal memproses follow');}
   };
 
   if(!open) return null;
@@ -401,14 +405,18 @@ export default function ProfilePage({params}:Props) {
 
   const toggleFollow=async()=>{
     if(!me||!profile)return;
-    if(following){
-      await supabase.from('follows').delete().eq('follower_id',me.id).eq('following_id',profile.id);
-      setFollowing(false);setStats(s=>({...s,followers:s.followers-1}));toast.success('Unfollowed');
-    }else{
-      const {error}=await supabase.from('follows').insert({follower_id:me.id,following_id:profile.id});
-      if(!error)void createNotification({supabase, userId: profile.id, actorId: me.id, type:'follow', message:'mulai mengikuti Anda'});
-      setFollowing(true);setStats(s=>({...s,followers:s.followers+1}));toast.success('Following! 🚀');
-    }
+    try{
+      if(following){
+        const{error}=await supabase.from('follows').delete().eq('follower_id',me.id).eq('following_id',profile.id);
+        if(error)throw error;
+        setFollowing(false);setStats(s=>({...s,followers:s.followers-1}));toast.success('Unfollowed');
+      }else{
+        const {error}=await supabase.from('follows').insert({follower_id:me.id,following_id:profile.id});
+        if(error)throw error;
+        void createNotification({supabase, userId: profile.id, actorId: me.id, type:'follow', message:'mulai mengikuti Anda'});
+        setFollowing(true);setStats(s=>({...s,followers:s.followers+1}));toast.success('Following! 🚀');
+      }
+    }catch{toast.error('Gagal memproses follow');}
   };
 
   /* ── skeleton ── */

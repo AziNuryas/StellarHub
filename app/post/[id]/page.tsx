@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { createNotification } from '@/lib/notifications';
+import { applyLike } from '@/lib/posts/like-state.mjs';
 import { toast } from 'sonner';
 import Link from 'next/link';
 import { ArrowLeft, Heart, MessageCircle, Share2, Bookmark, Clock, User } from 'lucide-react';
@@ -37,6 +38,16 @@ export default function PostDetailPage() {
   const checkAuth = async () => {
     const { data: { user } } = await supabase.auth.getUser();
     setUser(user);
+    if (!user) return;
+
+    const { data: saved } = await supabase
+      .from('bookmarks')
+      .select('id')
+      .eq('user_id', user.id)
+      .eq('post_id', postId)
+      .maybeSingle();
+
+    if (saved) setIsSaved(true);
   };
 
   const fetchPost = async () => {
@@ -75,24 +86,30 @@ export default function PostDetailPage() {
       return;
     }
 
+    const nextLiked = !isLiked;
+    setIsLiked(nextLiked);
+    setPost((prev: any) => prev ? applyLike(prev, user.id, nextLiked) : prev);
+
     try {
-      if (isLiked) {
-        await supabase
+      if (nextLiked) {
+        const { error } = await supabase
+          .from('likes')
+          .insert({ post_id: postId, user_id: user.id });
+        if (error) throw error;
+        void createNotification({ supabase, userId: post?.user_id, actorId: user.id, type: 'like', postId, message: 'menyukai postingan Anda' });
+        toast.success('Berhasil like! ❤️');
+      } else {
+        const { error } = await supabase
           .from('likes')
           .delete()
           .eq('post_id', postId)
           .eq('user_id', user.id);
-        setIsLiked(false);
+        if (error) throw error;
         toast.success('Like dihapus');
-      } else {
-        const { error } = await supabase
-          .from('likes')
-          .insert({ post_id: postId, user_id: user.id });
-        if (!error) void createNotification({ supabase, userId: post?.user_id, actorId: user.id, type: 'like', postId, message: 'menyukai postingan Anda' });
-        setIsLiked(true);
-        toast.success('Berhasil like! ❤️');
       }
     } catch (error) {
+      setIsLiked(!nextLiked);
+      setPost((prev: any) => prev ? applyLike(prev, user.id, !nextLiked) : prev);
       toast.error('Gagal memproses like');
     }
   };
@@ -103,27 +120,31 @@ export default function PostDetailPage() {
       return;
     }
 
+    const nextSaved = !isSaved;
+    setIsSaved(nextSaved);
+
     try {
-      if (isSaved) {
-        await supabase
-          .from('bookmarks')
-          .delete()
-          .eq('post_id', postId)
-          .eq('user_id', user.id);
-        setIsSaved(false);
-        toast.success('Dihapus dari koleksi');
-      } else {
-        await supabase
+      if (nextSaved) {
+        const { error } = await supabase
           .from('bookmarks')
           .insert({ 
             post_id: postId, 
             user_id: user.id,
             bookmark_type: 'post'
           });
-        setIsSaved(true);
+        if (error) throw error;
         toast.success('Disimpan ke koleksi! 📌');
+      } else {
+        const { error } = await supabase
+          .from('bookmarks')
+          .delete()
+          .eq('post_id', postId)
+          .eq('user_id', user.id);
+        if (error) throw error;
+        toast.success('Dihapus dari koleksi');
       }
     } catch (error) {
+      setIsSaved(!nextSaved);
       toast.error('Gagal menyimpan');
     }
   };

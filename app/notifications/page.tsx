@@ -189,12 +189,17 @@ export default function NotificationsPage() {
 
   /* ── init + realtime ── */
   useEffect(() => {
-    supabase.auth.getUser().then(({ data: { user } }: any) => {
-      if (!user) return;
+    let active = true;
+    let channel: any = null;
+
+    const init = async () => {
+      const { data: { user } }: any = await supabase.auth.getUser();
+      if (!active || !user) return;
+
       setUser(user);
       load(user.id);
 
-      const ch = supabase
+      channel = supabase
         .channel(`npage-${user.id}`)
         .on('postgres_changes', {
           event: 'INSERT', schema: 'public', table: 'notifications',
@@ -206,25 +211,33 @@ export default function NotificationsPage() {
               .select('username,avatar_url').eq('id', (p.new as any).actor_id).single();
             if (a) n = { ...n, actor: a } as Notif;
           }
+          if (!active) return;
           setNotifs(prev => [n, ...prev]);
         })
         .on('postgres_changes', {
           event: 'UPDATE', schema: 'public', table: 'notifications',
           filter: `user_id=eq.${user.id}`,
         }, (p: any) => {
+          if (!active) return;
           setNotifs(prev => prev.map(n => n.id === p.new.id ? { ...n, ...p.new as Notif } : n));
         })
         .on('postgres_changes', {
           event: 'DELETE', schema: 'public', table: 'notifications',
           filter: `user_id=eq.${user.id}`,
         }, (p: any) => {
+          if (!active) return;
           setNotifs(prev => prev.filter(n => n.id !== p.old.id));
         })
         .subscribe();
+    };
 
-      return () => { supabase.removeChannel(ch); };
-    });
-  }, []);
+    void init();
+
+    return () => {
+      active = false;
+      if (channel) supabase.removeChannel(channel);
+    };
+  }, [load, supabase]);
 
   /* ── actions ── */
   const markRead = async (id: string) => {

@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
+import { resolveSafeRedirect } from '@/lib/auth/safe-redirect.mjs'
 
 export async function GET(request: Request) {
   const requestUrl = new URL(request.url)
@@ -76,8 +77,9 @@ export async function GET(request: Request) {
     }
 
     // ✅ FIX: Redirect ke next param (default /feed)
-    // next param di-set dari login page lewat redirectTo
-    const redirectTo = next.startsWith('/') && !next.startsWith('//') ? next : '/feed'
+    // next param di-set dari login page lewat redirectTo.
+    // Validasi same-origin mencegah open redirect lewat //host atau /\host.
+    const redirectTo = resolveSafeRedirect(next, requestUrl.origin)
     const response = NextResponse.redirect(new URL(redirectTo, requestUrl.origin))
     response.headers.set('Cache-Control', 'no-store, must-revalidate')
     return response
