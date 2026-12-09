@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { createNotification } from '@/lib/notifications'
@@ -29,7 +30,7 @@ interface Comment {
 }
 interface Post {
   id:string; title:string|null; content:string|null;
-  image_url?:string|null; created_at:string; user_id:string; category?:string|null;
+  image_url?:string|null; observation_log_id?:string|null; created_at:string; user_id:string; category?:string|null;
   profiles:{ username:string; avatar_url:string|null };
   likes:{ id:string; user_id:string }[];
   comments:Comment[];
@@ -473,6 +474,14 @@ function PostCard({post,me,onLike,onComment,onDelete,onBookmark,bookmarked}:{
 
       {/* content */}
       {post.content&&<div style={{padding:'0 20px 16px'}}><PostContent text={post.content}/></div>}
+
+      {post.observation_log_id&&(
+        <div style={{padding:'0 20px 16px'}}>
+          <Link href={`/observations/${post.observation_log_id}`} style={{fontSize:13,color:'#a5b4fc',textDecoration:'underline'}}>
+            Lihat catatan observasi →
+          </Link>
+        </div>
+      )}
 
       {/* images */}
       {allImages.length>0&&<ImageCarousel images={allImages} onOpen={i=>setLbIdx(i)}/>}

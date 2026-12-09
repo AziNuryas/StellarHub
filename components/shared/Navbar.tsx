@@ -8,7 +8,7 @@ import { Logo } from './Logo'
 import { 
   Bell, User, LogOut, Settings, Moon, Sun, 
   Menu, X, Sparkles, ChevronDown, 
-  Home, Compass, Telescope
+  Home, Compass, Telescope, BookOpen
 } from 'lucide-react'
 import Link from 'next/link'
 import { useState, useEffect, useRef } from 'react'
@@ -93,6 +93,7 @@ function MainNav({ user, logout }: any) {
     { label: 'Explore', href: '/explore', icon: Compass },
     { label: 'NASA', href: '/nasa', icon: Telescope },
     { label: 'Sky', href: '/sky', icon: Moon },
+    { label: 'Observasi', href: '/observations', icon: BookOpen },
   ]
 
   useEffect(() => {

@@ -17,6 +17,7 @@
 -   🔔 **Real-time Notifications:** Dapatkan pemberitahuan langsung saat ada interaksi pada profil atau kiriman Anda.
 -   🌓 **Dark & Light Mode:** Dukungan tema dinamis yang disesuaikan untuk kenyamanan penglihatan di siang maupun malam hari.
 -   🌍 **Multilingual Support:** Terjemahan konten NASA menggunakan DeepL API atau MyMemory fallback.
+-   🔭 **Astronomy Observation Log:** Catatan observasi privat (objek, waktu, lokasi, Bortle, citra, catatan) dengan opsi membagikan ringkasannya ke feed secara eksplisit.
 
 ---
 
