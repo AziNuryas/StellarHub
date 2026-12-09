@@ -62,10 +62,16 @@
 
 ## Status (2026-12-09)
 
-Migration added: `supabase/migrations/20261208000000_harden_notification_insert_policy.sql`.
+Migration added: `supabase/migrations/20261208000000_harden_notification_insert_policy.sql`. Its header calls out the deployment prerequisite: apply and verify `20261207000000_schedule_sky_event_reminders.sql` and the pg_cron job first.
 
-Local verification: the RLS allow/deny suite ran RED against the old policies (authenticated `sky_event` insert was allowed) and GREEN after the migration on a local Supabase Postgres 17 image with real `auth.uid()`/roles. Results: `like`/`comment`/`follow` inserts pass; `sky_event`, unknown type, self-notification, and null-actor system insert are rejected; trusted owner insert succeeds; authenticated cannot execute `fire_sky_event_reminders()`.
+Local verification: the RLS allow/deny suite ran RED against the old policies (authenticated `sky_event` insert was allowed) and GREEN after the migration on a local Supabase Postgres 17 image with real `auth.uid()`/roles. Results: `like`/`comment`/`follow` inserts pass; `sky_event`, unknown type, self-notification, and null-actor system insert are rejected; recipient can read own notifications but cannot read another user's; trusted owner insert succeeds; authenticated cannot execute `fire_sky_event_reminders()`.
 
 **Not deployed to production.** Deploy order matters: `20261207000000_schedule_sky_event_reminders.sql` must be live first, because `lib/sky/reminders.ts` client-side `sky_event` inserts are rejected by this migration by design.
 
 `npx tsc --noEmit` and `git diff --check` pass.
+
+## Review follow-ups
+
+- The app-side `fireDueSkyEventReminders` path remains in place but is rejected by the new policy by design; remove or gate this legacy client delivery attempt after pg_cron is confirmed live.
+- A divergent database with a differently named permissive INSERT policy could retain that policy; inspect the live policy set during deployment verification.
+- The executable RLS checks live in the git-ignored SDD workspace and are not part of the application migration commit.
