@@ -77,15 +77,14 @@ function formatDate(d: string) {
 }
 
 async function translateText(text: string): Promise<string> {
-  try {
-    const res = await fetch('/api/translate', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, target_lang: 'ID' }),
-    })
-    const data = await res.json()
-    return data.translated || text
-  } catch { return text }
+  const res = await fetch('/api/translate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text, target_lang: 'ID' }),
+  })
+  const data = await res.json()
+  if (!res.ok) throw new Error(data?.error || 'Gagal menerjemahkan')
+  return data.translated || text
 }
 
 interface NasaInitialCache {

@@ -308,8 +308,9 @@ function PostContent({text}:{text:string|null}) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text, target_lang: 'ID' }),
       });
-      const data = await res.json();
-      setTranslated(data.translated || text);
+      const payload = await res.json();
+      if (!res.ok) throw new Error(payload?.error || 'Gagal menerjemahkan');
+      setTranslated(payload.translated || text);
     } catch {
       toast.error('Gagal menerjemahkan');
     } finally {
