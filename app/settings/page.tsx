@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { changePasswordWithVerification } from '@/lib/auth/password-change.mjs';
+import { DELETE_CONFIRMATION } from '@/lib/account/delete-account.mjs';
 import { useAuth } from '@/app/contexts/AuthContext';
 import { useTheme } from '@/app/contexts/ThemeContext';
 import { toast } from 'sonner';
@@ -316,27 +317,41 @@ export default function SettingsPage() {
   // DELETE ACCOUNT
   // =====================================================
   const deleteAccount = async () => {
-    if (deleteText !== 'HAPUS AKUN SAYA') {
+    if (deleteText !== DELETE_CONFIRMATION) {
       toast.error('Teks konfirmasi tidak sesuai');
       return;
     }
     
     setDeleting(true);
     try {
-      // Hapus data user (butuh fungsi server-side)
-      // Ini harus pake Edge Function atau API route
-      const { error } = await supabase.rpc('delete_user_account');
+      const res = await fetch('/api/account/delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ confirmation: deleteText }),
+      });
       
-      if (error) throw error;
+      let payload: { error?: string } | null = null;
+      try {
+        payload = await res.json();
+      } catch {
+        payload = null;
+      }
       
-      // Sign out
-      await supabase.auth.signOut();
+      if (!res.ok) {
+        throw new Error(payload?.error || 'Gagal menghapus akun');
+      }
+
+      // A failed local sign-out must not turn a successful deletion into a failure.
+      try {
+        await supabase.auth.signOut({ scope: 'local' });
+      } catch (signOutError) {
+        console.error('Gagal sign out setelah menghapus akun:', signOutError);
+      }
       
-      // Redirect ke home
-      window.location.href = '/';
       toast.success('Akun berhasil dihapus');
-    } catch (error) {
-      toast.error('Gagal menghapus akun');
+      window.location.href = '/';
+    } catch (error: any) {
+      toast.error(error?.message || 'Gagal menghapus akun');
     } finally {
       setDeleting(false);
       setShowDeleteConfirm(false);
@@ -1080,13 +1095,13 @@ export default function SettingsPage() {
                         </div>
                       </div>
                       <p className="delete-instruction">
-                        Ketik <strong>HAPUS AKUN SAYA</strong> untuk konfirmasi
+                        Ketik <strong>{DELETE_CONFIRMATION}</strong> untuk konfirmasi
                       </p>
                       <input
                         type="text"
                         value={deleteText}
                         onChange={(e) => setDeleteText(e.target.value)}
-                        placeholder="HAPUS AKUN SAYA"
+                        placeholder={DELETE_CONFIRMATION}
                         className="delete-input"
                       />
                       <div className="delete-actions">
@@ -1102,7 +1117,7 @@ export default function SettingsPage() {
                         <button
                           className="confirm-delete-button"
                           onClick={deleteAccount}
-                          disabled={deleting || deleteText !== 'HAPUS AKUN SAYA'}
+                          disabled={deleting || deleteText !== DELETE_CONFIRMATION}
                         >
                           {deleting ? (
                             <><Loader2 className="spin" size={16} /> Menghapus...</>
