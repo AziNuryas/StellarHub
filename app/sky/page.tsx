@@ -5,7 +5,7 @@ import { Telescope, CalendarDays } from 'lucide-react'
 import { TonightsSky } from '@/components/sky/TonightsSky'
 import { computeUpcomingEvents, DEFAULT_LOCATION, type SkyEvent, type ObserverLocation } from '@/lib/sky/events'
 import { createClient } from '@/lib/supabase/client'
-import { addSkyEventReminder, removeSkyEventReminder, fireDueSkyEventReminders } from '@/lib/sky/reminders'
+import { addSkyEventReminder, removeSkyEventReminder } from '@/lib/sky/reminders'
 import { BellRing, BellOff } from 'lucide-react'
 
 const KIND_LABEL: Record<SkyEvent['kind'], string> = {
@@ -49,14 +49,13 @@ export default function SkyPage() {
     try { setEvents(computeUpcomingEvents(now, 120, location)) } catch { setEvents([]) }
   }, [now, location])
 
-  // Auth + kirim pengingat yang jatuh tempo (app-side; tanpa scheduler eksternal).
+  // Auth for reminder controls. Delivery is handled by the trusted database scheduler.
   useEffect(() => {
     let active = true
     supabase.auth.getUser().then(({ data }: any) => {
       const uid = data?.user?.id ?? null
       if (!active) return
       setUserId(uid)
-      if (uid) fireDueSkyEventReminders(supabase, uid).catch(() => {})
     }).catch(() => {})
     return () => { active = false }
   }, [supabase])
