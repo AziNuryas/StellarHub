@@ -1,6 +1,6 @@
 # 🌌 StellarHub
 
-[![Next.js](https://img.shields.io/badge/Next.js-15-black?style=for-the-badge&logo=next.js)](https://nextjs.org/)
+[![Next.js](https://img.shields.io/badge/Next.js-16-black?style=for-the-badge&logo=next.js)](https://nextjs.org/)
 [![Supabase](https://img.shields.io/badge/Supabase-Database-green?style=for-the-badge&logo=supabase)](https://supabase.com/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4.0-38B2AC?style=for-the-badge&logo=tailwind-css)](https://tailwindcss.com/)
 [![GSAP](https://img.shields.io/badge/GSAP-Animations-green?style=for-the-badge&logo=greensock)](https://greensock.com/gsap/)
@@ -22,7 +22,7 @@
 
 ## 🛠️ Tech Stack
 
--   **Framework:** [Next.js 15 (App Router)](https://nextjs.org/)
+-   **Framework:** [Next.js 16 (App Router)](https://nextjs.org/)
 -   **Database & Auth:** [Supabase](https://supabase.com/)
 -   **Styling:** [Tailwind CSS 4.0](https://tailwindcss.com/) & [Vanilla CSS](https://developer.mozilla.org/en-US/docs/Web/CSS)
 -   **Animations:** [GSAP](https://greensock.com/gsap/) & [Framer Motion](https://www.framer.com/motion/)
@@ -61,6 +61,15 @@
     Buka [http://localhost:3000](http://localhost:3000) pada browser Anda.
 
 ---
+
+## 🧪 Testing
+
+```bash
+npm test           # unit test (Node test runner, lib/**/*.test.mjs)
+npm run typecheck  # TypeScript check tanpa emit
+```
+
+CI menjalankan `npm ci`, `npm run typecheck`, `npm test`, dan `npm run build` pada setiap push/PR ke `main`.
 
 ## 📸 Preview
 
