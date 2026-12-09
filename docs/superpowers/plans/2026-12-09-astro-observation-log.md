@@ -158,4 +158,9 @@ Harness (scratch, not committed): `/home/einsteinn/.hermes/cache/scratch/test_ob
 
 ### Notes / gaps
 - No EXIF parsing, no storage upload, no push/email (spec non-goals); images are external public URLs only.
-- Production deployment of both migrations and the same RLS checks against a production branch remain pending and require separate explicit confirmation.
+
+### Production apply (2026-12-09)
+- `npx supabase db push --remote --yes` applied both migrations to `hwdslmeohnmvwijyzazy` (production).
+- `migration list --remote` now shows both `20261210000000` and `20261210000100` as applied remotely.
+- Read-only REST check as anon: `GET /rest/v1/shared_observation_logs?select=id&limit=1` returned `200 []`, confirming PostgREST sees the view and the schema cache is refreshed (no shared rows yet).
+- Browser still needs a hard reload (and an active session) to pick it up; the base table remains owner-only, so anon correctly has no base-table access.
