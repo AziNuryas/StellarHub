@@ -304,9 +304,7 @@ export function ExploreDetailModal({ content, isOpen, onClose, onLike, onSave }:
           .modal-backdrop {
             position: fixed;
             inset: 0;
-            background: rgba(0,0,0,0.95);
-            backdrop-filter: blur(20px);
-            -webkit-backdrop-filter: blur(20px);
+            background: rgba(2,4,12,0.94);
             animation: fadeIn 0.2s ease;
           }
           .modal-container {
@@ -328,7 +326,7 @@ export function ExploreDetailModal({ content, isOpen, onClose, onLike, onSave }:
             overflow: hidden;
             display: flex;
             flex-direction: column;
-            box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5);
+            box-shadow: 0 12px 36px rgba(0,0,0,0.45);
           }
           .modal-header {
             display: flex;
@@ -524,7 +522,6 @@ export function ExploreDetailModal({ content, isOpen, onClose, onLike, onSave }:
           }
           .modal-btn-primary:hover:not(:disabled) {
             transform: translateY(-2px);
-            box-shadow: 0 8px 20px rgba(124,58,237,0.3);
           }
           .modal-btn-secondary {
             background: rgba(255,255,255,0.05);
@@ -568,8 +565,7 @@ export function ExploreDetailModal({ content, isOpen, onClose, onLike, onSave }:
           .post-modal-backdrop {
             position: absolute;
             inset: 0;
-            background: rgba(0,0,0,0.9);
-            backdrop-filter: blur(16px);
+            background: rgba(2,4,12,0.94);
           }
           .post-modal-content {
             position: relative;

@@ -131,15 +131,13 @@ export function ExploreCard({ content, onLike, onSave, onClick }: ExploreCardPro
           border: 1px solid var(--border-color);
           border-radius: 20px;
           overflow: hidden;
-          transition: all 0.3s ease;
+          transition: border-color 0.2s ease;
           height: 100%;
           display: flex;
           flex-direction: column;
         }
         .explore-card:hover {
-          transform: translateY(-4px);
           border-color: var(--accent);
-          box-shadow: 0 12px 30px rgba(0,0,0,0.2);
         }
         .card-image {
           position: relative;
@@ -162,8 +160,7 @@ export function ExploreCard({ content, onLike, onSave, onClick }: ExploreCardPro
           top: 12px;
           left: 12px;
           padding: 6px 12px;
-          background: rgba(0,0,0,0.7);
-          backdrop-filter: blur(4px);
+          background: rgba(0,0,0,0.85);
           border-radius: 30px;
           font-size: 12px;
           font-weight: 600;
@@ -179,8 +176,7 @@ export function ExploreCard({ content, onLike, onSave, onClick }: ExploreCardPro
           bottom: 12px;
           left: 12px;
           padding: 6px 12px;
-          background: rgba(0,0,0,0.6);
-          backdrop-filter: blur(4px);
+          background: rgba(0,0,0,0.85);
           border-radius: 30px;
           font-size: 12px;
           color: white;
@@ -323,7 +319,6 @@ export function ExploreCard({ content, onLike, onSave, onClick }: ExploreCardPro
           display: flex;
           align-items: center;
           gap: 4px;
-          box-shadow: 0 2px 8px rgba(124,58,237,0.3);
         }
       `}</style>
 
