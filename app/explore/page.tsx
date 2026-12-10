@@ -473,6 +473,15 @@ export default function ExplorePage() {
     <div className="explore-page">
       <style>{`
         .explore-page {
+          /* Route-scoped aliases: legacy names used by Explore resolve to theme-aware globals */
+          --bg-primary: var(--bg);
+          --bg-secondary: var(--bg-surface);
+          --bg-card: var(--bg-surface);
+          --bg-card-hover: var(--bg-elevated);
+          --border-color: var(--border);
+          --text-primary: var(--text);
+          --text-secondary: var(--text-2);
+          --accent-hover: var(--accent);
           min-height: 100vh;
           background: var(--bg-primary);
           color: var(--text-primary);
