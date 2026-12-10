@@ -101,12 +101,13 @@ export default function CommunityPage() {
             placeholder="Search by username, name, or bio..."
             value={search}
             onChange={e => setSearch(e.target.value)}
+            onFocus={e => { e.currentTarget.style.borderColor = 'var(--accent)' }}
+            onBlur={e => { e.currentTarget.style.borderColor = 'var(--border)' }}
             style={{ 
               width: '100%', padding: '16px 16px 16px 48px', 
               background: 'var(--bg-surface)', border: '1px solid var(--border)', 
               borderRadius: 20, color: 'var(--text)', fontSize: 15,
-              outline: 'none', transition: 'border-color 0.2s',
-              boxShadow: '0 4px 20px rgba(0,0,0,0.1)'
+              outline: 'none', transition: 'border-color 0.2s'
             }}
           />
         </div>
@@ -137,25 +138,20 @@ export default function CommunityPage() {
                   border: '1px solid rgba(255,255,255,0.06)',
                   borderRadius: 24,
                   padding: '24px 22px',
-                  transition: 'all 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
+                  transition: 'border-color 0.2s ease',
                   display: 'flex',
                   flexDirection: 'column',
                   height: '100%',
                   cursor: 'pointer',
                   position: 'relative',
-                  overflow: 'hidden',
-                  boxShadow: '0 4px 20px rgba(0,0,0,0.2)'
+                  overflow: 'hidden'
                 }}
                 className="community-card"
                 onMouseEnter={e => {
-                  e.currentTarget.style.transform = 'translateY(-6px)'
                   e.currentTarget.style.borderColor = 'rgba(129,140,248,0.4)'
-                  e.currentTarget.style.boxShadow = '0 12px 30px rgba(129,140,248,0.15)'
                 }}
                 onMouseLeave={e => {
-                  e.currentTarget.style.transform = 'translateY(0)'
                   e.currentTarget.style.borderColor = 'rgba(255,255,255,0.06)'
-                  e.currentTarget.style.boxShadow = '0 4px 20px rgba(0,0,0,0.2)'
                 }}
                 >
                   <div style={{
