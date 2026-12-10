@@ -7,7 +7,7 @@ import { createNotification } from '@/lib/notifications';
 import { applyLike } from '@/lib/posts/like-state.mjs';
 import { toast } from 'sonner';
 import Link from 'next/link';
-import { ArrowLeft, Heart, MessageCircle, Share2, Bookmark, Clock, User } from 'lucide-react';
+import { ArrowLeft, ThumbsUp, MessageCircle, Share2, Bookmark, Clock, User } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { id } from 'date-fns/locale';
 
@@ -188,7 +188,7 @@ export default function PostDetailPage() {
         </button>
 
         {/* Post card */}
-        <div className="bg-[#1a1a2e]/90 backdrop-blur-xl border border-white/10 rounded-2xl overflow-hidden">
+        <div className="bg-[#1a1a2e] border border-white/10 rounded-2xl overflow-hidden">
           {/* Header */}
           <div className="p-6 border-b border-white/10">
             <div className="flex items-center gap-4">
@@ -235,11 +235,11 @@ export default function PostDetailPage() {
             <div className="flex items-center gap-4">
               <button
                 onClick={handleLike}
-                className={`flex items-center gap-2 px-4 py-2 rounded-xl transition-colors ${
-                  isLiked ? 'text-pink-500 bg-pink-500/10' : 'text-gray-400 hover:text-white hover:bg-white/5'
+                className={`post-like-btn flex items-center gap-2 px-4 py-2 rounded-xl transition-colors ${
+                  isLiked ? 'post-like-active text-pink-500 bg-pink-500/10' : 'text-gray-400 hover:text-white hover:bg-white/5'
                 }`}
               >
-                <Heart size={20} fill={isLiked ? 'currentColor' : 'none'} />
+                <ThumbsUp size={20} fill={isLiked ? 'currentColor' : 'none'} strokeWidth={isLiked ? 0 : 1.8} />
                 <span>{post.likes?.length || 0}</span>
               </button>
 
@@ -267,6 +267,12 @@ export default function PostDetailPage() {
           </div>
         </div>
       </div>
+
+      <style>{`
+        @keyframes postLikePop{0%{transform:scale(1)}45%{transform:scale(1.16)}100%{transform:scale(1)}}
+        .post-like-active svg{animation:postLikePop .3s ease both}
+        @media(prefers-reduced-motion:reduce){.post-like-active svg{animation:none !important}}
+      `}</style>
     </div>
   );
 }
