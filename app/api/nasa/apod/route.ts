@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { readJsonResponse } from '@/lib/nasa/read-json-response.mjs'
 import { createApodCache } from '@/lib/nasa/apod-cache.mjs'
+import { getClientIp } from '@/lib/api/translate-policy.mjs'
+import { createRateLimiter } from '@/lib/api/rate-limit.mjs'
 
 const NASA_KEY =
   process.env.NASA_API_KEY ||
@@ -8,6 +10,11 @@ const NASA_KEY =
   'DEMO_KEY'
 
 const apodCache = createApodCache()
+
+// Public route: cap per-IP traffic so an anonymous client cannot exhaust the
+// NASA key quota by cycling through arbitrary dates/ranges.
+const apodLimiter = createRateLimiter({ limit: 60, windowMs: 60_000 })
+const RATE_LIMIT_MESSAGE = 'Terlalu banyak permintaan. Coba lagi sebentar.'
 
 function serveStaleOrError(cacheKey: string, msg: string, status: number) {
   const cached = apodCache.get(cacheKey)
@@ -20,6 +27,15 @@ function serveStaleOrError(cacheKey: string, msg: string, status: number) {
 }
 
 export async function GET(req: NextRequest) {
+  const rate = apodLimiter.check(`ip:${getClientIp(req.headers)}`)
+  if (!rate.allowed) {
+    const retryAfterSeconds = Math.max(1, Math.ceil(rate.retryAfterMs / 1000))
+    return NextResponse.json(
+      { msg: RATE_LIMIT_MESSAGE },
+      { status: 429, headers: { 'Retry-After': String(retryAfterSeconds) } },
+    )
+  }
+
   let cacheKey = ''
   try {
     const { searchParams } = new URL(req.url)
