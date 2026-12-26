@@ -15,7 +15,7 @@ interface LightboxProps {
   formatDate: (d: string) => string
 }
 
-const navArrow = (side: string) => ({ position: 'absolute', [side]: 20, top: '50%', transform: 'translateY(-50%)', width: 52, height: 52, borderRadius: '50%', background: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(12px)', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10000, transition: 'all .2s', cursor: 'pointer' } as any)
+const navArrow = (side: string) => ({ position: 'absolute', [side]: 20, top: '50%', transform: 'translateY(-50%)', width: 52, height: 52, borderRadius: '50%', background: 'rgba(0,0,0,0.82)', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10000, transition: 'all .2s', cursor: 'pointer' } as any)
 const actionBtn: any = { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, height: 34, borderRadius: 8, border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', cursor: 'pointer', fontSize: 12, fontWeight: 600, padding: '0 10px', transition: 'all .2s' }
 
 export function Lightbox({ item, onClose, onPrev, onNext, hasPrev, hasNext, onTranslate, onShare, formatDate }: LightboxProps) {
@@ -41,7 +41,7 @@ export function Lightbox({ item, onClose, onPrev, onNext, hasPrev, hasNext, onTr
 
   return (
     <div 
-      style={{ position: 'fixed', inset: 0, zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(2,4,12,0.85)', backdropFilter: 'blur(12px)', padding: 20 }}
+      style={{ position: 'fixed', inset: 0, zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(2,4,12,0.94)', padding: 20 }}
       role="dialog"
       aria-modal="true"
       aria-labelledby="lightbox-title"
@@ -51,7 +51,7 @@ export function Lightbox({ item, onClose, onPrev, onNext, hasPrev, hasNext, onTr
       {hasPrev && <button onClick={onPrev} style={navArrow('left')} aria-label="Previous image"><ChevronLeft size={24} /></button>}
       {hasNext && <button onClick={onNext} style={navArrow('right')} aria-label="Next image"><ChevronRight size={24} /></button>}
       
-      <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: 24, width: '100%', maxWidth: 900, maxHeight: '90vh', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.5)', position: 'relative', zIndex: 1 }}>
+      <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: 24, width: '100%', maxWidth: 900, maxHeight: '90vh', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 12px 36px rgba(0,0,0,0.45)', position: 'relative', zIndex: 1 }}>
         
         {/* Header */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 20px', borderBottom: '1px solid var(--border)', background: 'rgba(255,255,255,0.02)' }}>

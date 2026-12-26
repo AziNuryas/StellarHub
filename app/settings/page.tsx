@@ -1194,7 +1194,7 @@ const STYLES = `
     /* Dark theme (default) */
     --bg-primary: #0a0a0f;
     --bg-secondary: #121218;
-    --bg-card: rgba(18,18,24,0.8);
+    --bg-card: #121218;
     --bg-card-hover: rgba(28,28,36,0.9);
     --text-primary: #ffffff;
     --text-secondary: rgba(203,213,225,0.8);
@@ -1247,7 +1247,6 @@ const STYLES = `
     border: 1px solid var(--border-color);
     border-radius: 20px;
     padding: 16px 24px;
-    backdrop-filter: blur(10px);
   }
   
   .header-left {
@@ -1306,7 +1305,6 @@ const STYLES = `
   .save-button:hover:not(:disabled) {
     background: var(--accent-hover);
     transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(139,92,246,0.3);
   }
   
   .save-button:disabled {
@@ -1334,7 +1332,6 @@ const STYLES = `
     border-radius: 24px;
     padding: 20px 12px;
     height: fit-content;
-    backdrop-filter: blur(10px);
     position: sticky;
     top: 100px;
   }
@@ -1461,7 +1458,6 @@ const STYLES = `
     border: 1px solid var(--border-color);
     border-radius: 24px;
     padding: 24px;
-    backdrop-filter: blur(10px);
   }
   
   .card-header {

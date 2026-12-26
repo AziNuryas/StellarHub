@@ -454,7 +454,7 @@ const CSS = `
 .nr:hover{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.1);}
 .nr-unread{background:rgba(129,140,248,.045);border-color:rgba(129,140,248,.14);}
 .nr-unread:hover{background:rgba(129,140,248,.08);}
-.nr-dot{position:absolute;top:13px;left:-3px;width:6px;height:6px;border-radius:50%;background:var(--acc);box-shadow:0 0 7px rgba(129,140,248,.7);}
+.nr-dot{position:absolute;top:13px;left:-3px;width:6px;height:6px;border-radius:50%;background:var(--acc);}
 .nr-icon{width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
 .nr-body{flex:1;min-width:0;}
 .nr-line{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;margin-bottom:4px;}

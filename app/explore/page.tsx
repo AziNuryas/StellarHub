@@ -282,21 +282,17 @@ export default function ExplorePage() {
           border: '1px solid var(--border-color)',
           borderRadius: 24,
           overflow: 'hidden',
-          transition: 'all 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
+          transition: 'border-color 0.2s ease',
           height: '100%',
           display: 'flex',
           flexDirection: 'column',
           position: 'relative'
         }}
         onMouseEnter={e => {
-          e.currentTarget.style.transform = 'translateY(-8px)'
           e.currentTarget.style.borderColor = 'var(--accent)'
-          e.currentTarget.style.boxShadow = '0 20px 40px rgba(0,0,0,0.3)'
         }}
         onMouseLeave={e => {
-          e.currentTarget.style.transform = 'translateY(0)'
           e.currentTarget.style.borderColor = 'var(--border-color)'
-          e.currentTarget.style.boxShadow = 'none'
         }}
       >
         <div style={{ height: 220, overflow: 'hidden', position: 'relative' }}>
@@ -307,7 +303,7 @@ export default function ExplorePage() {
           )}
           <div style={{ 
             position: 'absolute', top: 16, left: 16, padding: '6px 12px', 
-            background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(8px)', 
+            background: 'rgba(0,0,0,0.85)',
             borderRadius: 20, fontSize: 11, fontWeight: 700, color: '#fff', 
             border: '1px solid rgba(255,255,255,0.1)', display: 'flex', alignItems: 'center', gap: 6
           }}>
@@ -354,10 +350,9 @@ export default function ExplorePage() {
                   Detail & Teks Asli →
                 </button>
               </DialogTrigger>
-              <DialogContent className="sm:max-w-[650px] p-0 overflow-hidden bg-transparent border-none shadow-[0_30px_100px_rgba(0,0,0,0.8)]">
+              <DialogContent className="sm:max-w-[650px] p-0 overflow-hidden bg-transparent border-none shadow-[0_16px_48px_rgba(0,0,0,0.4)]">
                 <div style={{
-                  background: 'rgba(11,14,26,0.95)',
-                  backdropFilter: 'blur(24px)',
+                  background: '#0b0e1a',
                   border: '1px solid rgba(129,140,248,0.25)',
                   borderRadius: 24,
                   overflow: 'hidden',
@@ -376,8 +371,7 @@ export default function ExplorePage() {
                     <DialogHeader>
                       <DialogTitle style={{
                         fontSize: 22, fontWeight: 800, fontFamily: "'Archivo Black', sans-serif",
-                        color: '#fff', marginBottom: 24, lineHeight: 1.4,
-                        textShadow: '0 2px 10px rgba(0,0,0,0.5)'
+                        color: '#fff', marginBottom: 24, lineHeight: 1.4
                       }}>
                         {translatedTitle || item.title}
                       </DialogTitle>
@@ -404,8 +398,7 @@ export default function ExplorePage() {
                           background: 'linear-gradient(135deg, rgba(124,58,237,0.08), rgba(14,165,233,0.05))',
                           border: '1px solid rgba(129,140,248,0.3)',
                           borderRadius: 16,
-                          padding: 20,
-                          boxShadow: '0 10px 30px rgba(0,0,0,0.2)'
+                          padding: 20
                         }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 10 }}>
                             <Languages size={14} color="#a78bfa" />
@@ -480,6 +473,15 @@ export default function ExplorePage() {
     <div className="explore-page">
       <style>{`
         .explore-page {
+          /* Route-scoped aliases: legacy names used by Explore resolve to theme-aware globals */
+          --bg-primary: var(--bg);
+          --bg-secondary: var(--bg-surface);
+          --bg-card: var(--bg-surface);
+          --bg-card-hover: var(--bg-elevated);
+          --border-color: var(--border);
+          --text-primary: var(--text);
+          --text-secondary: var(--text-2);
+          --accent-hover: var(--accent);
           min-height: 100vh;
           background: var(--bg-primary);
           color: var(--text-primary);
@@ -812,12 +814,10 @@ export default function ExplorePage() {
           background: var(--bg-card);
           border: 1px solid var(--border-color);
           border-radius: 24px;
-          transition: all 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+          transition: border-color 0.2s ease;
         }
         .news-card:hover {
-          transform: translateY(-10px) scale(1.02);
           border-color: var(--accent);
-          box-shadow: 0 30px 60px rgba(0,0,0,0.4), 0 0 0 1px rgba(129,140,248,0.2);
         }
         .news-card-btn {
           cursor: pointer;
