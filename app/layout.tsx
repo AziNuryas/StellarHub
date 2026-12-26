@@ -1,9 +1,9 @@
 import type { Metadata } from "next"
 import "./globals.css"
-import { Toaster } from "sonner"
 import { AuthProvider } from './contexts/AuthContext'
 import { ThemeProvider } from './contexts/ThemeContext'
 import ClientLayout from '@/components/ClientLayout'
+import ThemedToaster from '@/components/providers/ThemedToaster'
 import { QueryProvider } from '@/components/providers/QueryProvider'
 
 export const metadata: Metadata = {
@@ -52,8 +52,9 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="id">
+    <html lang="id" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: `(function(){try{var t=localStorage.getItem('stellarhub_theme')||'dark';var r=t==='system'?(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):t;document.documentElement.setAttribute('data-theme',r);}catch(e){}})();` }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap" rel="stylesheet" />
@@ -66,12 +67,7 @@ export default function RootLayout({
                 {children}
               </ClientLayout>
             </AuthProvider>
-            <Toaster 
-              position="top-right"
-              theme="dark"
-              richColors
-              closeButton
-            />
+            <ThemedToaster />
           </ThemeProvider>
         </QueryProvider>
       </body>

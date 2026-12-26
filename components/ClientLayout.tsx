@@ -1,6 +1,6 @@
 'use client'
 
-import { usePathname } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { useEffect } from "react"
 import { useAuth } from "@/app/contexts/AuthContext"
 import { useTheme } from "@/app/contexts/ThemeContext"
@@ -13,6 +13,7 @@ export default function ClientLayout({
 }) {
   const { user, loading } = useAuth()
   const { theme } = useTheme()
+  const router = useRouter()
 
   const pathname = usePathname()
 
@@ -21,19 +22,19 @@ export default function ClientLayout({
   const isLegalPage = pathname === '/privacy' || pathname === '/terms'
   const isPublicPath = isLandingPage || isAuthPage || isLegalPage || pathname?.startsWith('/auth/')
 
-
-
   useEffect(() => {
     if (!loading && !user && !isPublicPath) {
-      window.location.href = '/login'
+      // Client-side navigation keeps the app mounted (no full reload wiping
+      // in-flight state); middleware still refreshes the auth session.
+      router.replace(`/login?next=${encodeURIComponent(pathname || '/feed')}`)
     }
-  }, [loading, user, isPublicPath])
+  }, [loading, user, isPublicPath, pathname, router])
 
   if (loading && !isPublicPath) {
     return (
       <div style={{
         display: 'flex', alignItems: 'center', justifyContent: 'center',
-        height: '100svh', background: '#07090f'
+        height: '100svh', background: 'var(--bg)'
       }}>
         <div style={{
           width: 40, height: 40, borderRadius: '50%',

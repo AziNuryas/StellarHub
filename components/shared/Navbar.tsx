@@ -17,46 +17,48 @@ import { useState, useEffect, useRef } from 'react'
  * NAVBAR CSS - Injected directly to ensure 100% stability
  */
 const NAV_CSS = `
-  .sh-nav { position:fixed; top:0; left:0; right:0; z-index:1000; height:64px; display:flex; align-items:center; background:rgba(9,9,11,0.85); backdrop-filter:blur(20px); border-bottom:1px solid rgba(255,255,255,0.1); }
+  :root { --nav-surface:rgba(9,9,11,0.85); --nav-line:rgba(255,255,255,0.1); --nav-hover:rgba(255,255,255,0.05); --nav-hover-2:rgba(255,255,255,0.1); --nav-panel:#09090b; --nav-text:#a1a1aa; --nav-text-strong:#fff; --nav-text-mid:#d4d4d8; --nav-text-dim:#71717a; --nav-avatar-ring:#09090b; }
+  [data-theme="light"] { --nav-surface:rgba(255,255,255,0.88); --nav-line:rgba(15,23,42,0.08); --nav-hover:rgba(15,23,42,0.05); --nav-hover-2:rgba(15,23,42,0.08); --nav-panel:#ffffff; --nav-text:#475569; --nav-text-strong:#0f172a; --nav-text-mid:#334155; --nav-text-dim:#64748b; --nav-avatar-ring:#ffffff; }
+  .sh-nav { position:fixed; top:0; left:0; right:0; z-index:1000; height:64px; display:flex; align-items:center; background:var(--nav-surface); backdrop-filter:blur(20px); border-bottom:1px solid var(--nav-line); }
   .sh-nav__bar { width:100%; max-width:1200px; margin:0 auto; padding:0 20px; display:flex; align-items:center; justify-content:space-between; }
   .sh-nav__links { display:none; align-items:center; gap:8px; }
   @media(min-width:768px){ .sh-nav__links { display:flex; } }
-  .nav-link { display:flex; align-items:center; gap:8px; padding:8px 16px; border-radius:12px; font-size:14px; font-weight:500; color:#a1a1aa; text-decoration:none; transition:all 0.2s; position:relative; }
-  .nav-link:hover, .nav-link.is-active { color:#fff; background:rgba(255,255,255,0.05); }
+  .nav-link { display:flex; align-items:center; gap:8px; padding:8px 16px; border-radius:12px; font-size:14px; font-weight:500; color:var(--nav-text); text-decoration:none; transition:all 0.2s; position:relative; }
+  .nav-link:hover, .nav-link.is-active { color:var(--nav-text-strong); background:var(--nav-hover); }
   .nav-link.is-active .nav-link-pill { position:absolute; inset:0; border-radius:12px; border:1px solid rgba(99,102,241,0.3); background:rgba(99,102,241,0.1); z-index:-1; }
   .sh-nav__actions { display:flex; align-items:center; gap:12px; }
-  .nav-icon-btn { width:36px; height:36px; border-radius:10px; border:1px solid rgba(255,255,255,0.1); background:rgba(255,255,255,0.05); color:#a1a1aa; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:all 0.2s; position:relative; }
-  .nav-icon-btn:hover { color:#fff; background:rgba(255,255,255,0.1); }
-  .nav-notif-dot { position:absolute; top:-4px; right:-4px; width:14px; height:14px; background:#ef4444; border-radius:50%; border:2px solid #09090b; }
+  .nav-icon-btn { width:36px; height:36px; border-radius:10px; border:1px solid var(--nav-line); background:var(--nav-hover); color:var(--nav-text); cursor:pointer; display:flex; align-items:center; justify-content:center; transition:all 0.2s; position:relative; }
+  .nav-icon-btn:hover { color:var(--nav-text-strong); background:var(--nav-hover-2); }
+  .nav-notif-dot { position:absolute; top:-4px; right:-4px; width:14px; height:14px; background:#ef4444; border-radius:50%; border:2px solid var(--nav-avatar-ring); }
   .nav-icon-btn-wrap { position:relative; }
-  .nav-notif-badge { position:absolute; top:-5px; right:-5px; min-width:17px; height:17px; padding:0 4px; background:#ef4444; color:#fff; border-radius:9999px; border:2px solid #09090b; font-size:10px; font-weight:700; display:flex; align-items:center; justify-content:center; line-height:1; pointer-events:none; }
-  .nav-notif-dropdown { position:absolute; top:46px; right:0; width:320px; max-width:calc(100vw - 32px); background:#09090b; border:1px solid rgba(255,255,255,0.1); border-radius:16px; box-shadow:0 16px 48px rgba(0,0,0,0.65); overflow:hidden; z-index:1100; }
+  .nav-notif-badge { position:absolute; top:-5px; right:-5px; min-width:17px; height:17px; padding:0 4px; background:#ef4444; color:#fff; border-radius:9999px; border:2px solid var(--nav-avatar-ring); font-size:10px; font-weight:700; display:flex; align-items:center; justify-content:center; line-height:1; pointer-events:none; }
+  .nav-notif-dropdown { position:absolute; top:46px; right:0; width:320px; max-width:calc(100vw - 32px); background:var(--nav-panel); border:1px solid var(--nav-line); border-radius:16px; box-shadow:0 16px 48px rgba(0,0,0,0.45); overflow:hidden; z-index:1100; }
   .nav-notif-head { display:flex; align-items:center; justify-content:space-between; padding:12px 14px; border-bottom:1px solid rgba(255,255,255,0.07); }
   .nav-notif-list { max-height:320px; overflow-y:auto; padding:6px; display:flex; flex-direction:column; gap:2px; }
-  .nav-notif-item { display:flex; align-items:flex-start; gap:10px; padding:10px; border-radius:10px; text-decoration:none; color:#d4d4d8; transition:background 0.15s; cursor:pointer; }
-  .nav-notif-item:hover { background:rgba(255,255,255,0.05); }
+  .nav-notif-item { display:flex; align-items:flex-start; gap:10px; padding:10px; border-radius:10px; text-decoration:none; color:var(--nav-text-mid); transition:background 0.15s; cursor:pointer; }
+  .nav-notif-item:hover { background:var(--nav-hover); }
   .nav-notif-item.is-unread { background:rgba(99,102,241,0.08); }
   .nav-notif-foot { border-top:1px solid rgba(255,255,255,0.07); padding:10px 14px; text-align:center; }
-  .nav-profile-btn { display:flex; align-items:center; gap:10px; padding:4px 12px 4px 4px; border-radius:12px; border:1px solid rgba(255,255,255,0.1); background:rgba(255,255,255,0.05); cursor:pointer; color:#fff; transition:all 0.2s; }
-  .nav-profile-btn:hover { background:rgba(255,255,255,0.1); }
+  .nav-profile-btn { display:flex; align-items:center; gap:10px; padding:4px 12px 4px 4px; border-radius:12px; border:1px solid var(--nav-line); background:var(--nav-hover); cursor:pointer; color:var(--nav-text-strong); transition:all 0.2s; }
+  .nav-profile-btn:hover { background:var(--nav-hover-2); }
   .nav-avatar { width:28px; height:28px; border-radius:8px; background:linear-gradient(135deg,#6366f1,#0ea5e9); display:flex; align-items:center; justify-content:center; font-weight:bold; overflow:hidden; }
   .nav-avatar img { width:100%; height:100%; object-fit:cover; }
   .nav-username { font-size:13px; font-weight:500; display:none; }
   @media(min-width:480px){ .nav-username { display:block; } }
-  .nav-dropdown { position:absolute; top:70px; right:20px; width:240px; background:#09090b; border:1px solid rgba(255,255,255,0.1); border-radius:16px; box-shadow:0 10px 40px rgba(0,0,0,0.5); overflow:hidden; z-index:1100; padding:8px; }
-  .nav-dropdown-item { display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:10px; color:#a1a1aa; text-decoration:none; font-size:13px; transition:all 0.2s; cursor:pointer; border:none; background:none; width:100%; text-align:left; }
-  .nav-dropdown-item:hover { color:#fff; background:rgba(255,255,255,0.05); }
+  .nav-dropdown { position:absolute; top:70px; right:20px; width:240px; background:var(--nav-panel); border:1px solid var(--nav-line); border-radius:16px; box-shadow:0 10px 40px rgba(0,0,0,0.35); overflow:hidden; z-index:1100; padding:8px; }
+  .nav-dropdown-item { display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:10px; color:var(--nav-text); text-decoration:none; font-size:13px; transition:all 0.2s; cursor:pointer; border:none; background:none; width:100%; text-align:left; }
+  .nav-dropdown-item:hover { color:var(--nav-text-strong); background:var(--nav-hover); }
   .nav-dropdown-item--danger { color:#f87171; }
   .nav-dropdown-item--danger:hover { background:rgba(239,68,68,0.1); color:#f87171; }
-  .nav-mobile-toggle { display:flex; flex-direction:column; gap:4px; width:36px; height:36px; border-radius:10px; border:1px solid rgba(255,255,255,0.1); background:rgba(255,255,255,0.05); cursor:pointer; align-items:center; justify-content:center; }
+  .nav-mobile-toggle { display:flex; flex-direction:column; gap:4px; width:36px; height:36px; border-radius:10px; border:1px solid var(--nav-line); background:var(--nav-hover); cursor:pointer; align-items:center; justify-content:center; }
   @media(min-width:768px){ .nav-mobile-toggle { display:none; } }
-  .ham-line { width:18px; height:2px; background:#a1a1aa; border-radius:2px; transition:all 0.3s; }
+  .ham-line { width:18px; height:2px; background:var(--nav-text); border-radius:2px; transition:all 0.3s; }
   .nav-mobile-toggle.is-open .ham-line:nth-child(1) { transform: translateY(6px) rotate(45deg); }
   .nav-mobile-toggle.is-open .ham-line:nth-child(2) { opacity: 0; }
   .nav-mobile-toggle.is-open .ham-line:nth-child(3) { transform: translateY(-6px) rotate(-45deg); }
-  .nav-mobile-drawer { position:fixed; top:74px; left:16px; right:16px; background:#09090b; border:1px solid rgba(255,255,255,0.1); border-radius:16px; padding:8px; z-index:1000; display:flex; flex-direction:column; gap:4px; box-shadow:0 20px 40px rgba(0,0,0,0.5); }
-  .nav-mobile-link { display:flex; align-items:center; gap:12px; padding:12px 16px; border-radius:12px; color:#a1a1aa; text-decoration:none; font-size:14px; font-weight:500; }
-  .nav-mobile-link.is-active { color:#fff; background:rgba(99,102,241,0.1); }
+  .nav-mobile-drawer { position:fixed; top:74px; left:16px; right:16px; background:var(--nav-panel); border:1px solid var(--nav-line); border-radius:16px; padding:8px; z-index:1000; display:flex; flex-direction:column; gap:4px; box-shadow:0 20px 40px rgba(0,0,0,0.5); }
+  .nav-mobile-link { display:flex; align-items:center; gap:12px; padding:12px 16px; border-radius:12px; color:var(--nav-text); text-decoration:none; font-size:14px; font-weight:500; }
+  .nav-mobile-link.is-active { color:var(--nav-text-strong); background:rgba(99,102,241,0.1); }
 `
 
 interface NavNotif {
@@ -251,7 +253,7 @@ function MainNav({ user, logout }: any) {
       <div className="sh-nav__bar">
         <Link href="/feed" style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none' }}>
           <Logo size={28} glow />
-          <span style={{ color: '#fff', fontWeight: 'bold', fontSize: 18, letterSpacing: '-0.02em' }}>StellarHub</span>
+          <span style={{ color: 'var(--nav-text-strong)', fontWeight: 'bold', fontSize: 18, letterSpacing: '-0.02em' }}>StellarHub</span>
         </Link>
 
         <div className="sh-nav__links">
@@ -285,7 +287,7 @@ function MainNav({ user, logout }: any) {
             {notifOpen && (
               <div className="nav-notif-dropdown">
                 <div className="nav-notif-head">
-                  <span style={{ fontSize: 13, fontWeight: 700, color: '#fff' }}>Notifikasi</span>
+                  <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--nav-text-strong)' }}>Notifikasi</span>
                   {unreadCount > 0 && (
                     <button
                       onClick={markAllRead}
@@ -305,7 +307,7 @@ function MainNav({ user, logout }: any) {
                 </div>
                 <div className="nav-notif-list">
                   {notifications.length === 0 ? (
-                    <div style={{ padding: '24px 12px', textAlign: 'center', fontSize: 12.5, color: '#71717a' }}>
+                    <div style={{ padding: '24px 12px', textAlign: 'center', fontSize: 12.5, color: 'var(--nav-text-dim)' }}>
                       Belum ada notifikasi
                     </div>
                   ) : (
@@ -328,10 +330,10 @@ function MainNav({ user, logout }: any) {
                         </div>
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ fontSize: 12.5, lineHeight: 1.4, color: '#e4e4e7' }}>
-                            <strong style={{ color: '#fff' }}>{n.actor?.username || 'Seseorang'}</strong>{' '}
+                            <strong style={{ color: 'var(--nav-text-strong)' }}>{n.actor?.username || 'Seseorang'}</strong>{' '}
                             {n.message}
                           </div>
-                          <div style={{ fontSize: 11, color: '#71717a', marginTop: 2 }}>
+                          <div style={{ fontSize: 11, color: 'var(--nav-text-dim)', marginTop: 2 }}>
                             {formatNotifTime(n.created_at)}
                           </div>
                         </div>
@@ -366,7 +368,7 @@ function MainNav({ user, logout }: any) {
             {profileOpen && (
               <div className="nav-dropdown">
                 <div style={{ padding: '8px 12px', borderBottom: '1px solid rgba(255,255,255,0.05)', marginBottom: 4 }}>
-                  <div style={{ fontWeight: 'bold', fontSize: 13, color: '#fff' }}>{user?.username}</div>
+                  <div style={{ fontWeight: 'bold', fontSize: 13, color: 'var(--nav-text-strong)' }}>{user?.username}</div>
                   <div style={{ fontSize: 11, color: '#52525b' }}>{user?.email}</div>
                 </div>
                 <Link href={`/profile/${user?.username}`} className="nav-dropdown-item" onClick={() => setProfileOpen(false)}><User size={14}/> Profil Saya</Link>
