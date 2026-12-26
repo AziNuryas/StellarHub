@@ -7,9 +7,91 @@ import { createNotification } from '@/lib/notifications';
 import { applyLike } from '@/lib/posts/like-state.mjs';
 import { toast } from 'sonner';
 import Link from 'next/link';
-import { ArrowLeft, ThumbsUp, MessageCircle, Share2, Bookmark, Clock, Trash2, Send } from 'lucide-react';
+import { ArrowLeft, ThumbsUp, MessageCircle, Share2, Bookmark, Clock, Trash2, Send, Heart, CornerDownRight, X } from 'lucide-react';
+import { buildThreads, applyCommentLike, validateCommentText, normalizeComment } from '@/lib/comments/comment-state.mjs';
 import { formatDistanceToNow } from 'date-fns';
 import { id } from 'date-fns/locale';
+
+function CommentItem({
+  c,
+  user,
+  isReply,
+  busyLike,
+  deleting,
+  onReply,
+  onDelete,
+  onLike,
+}: {
+  c: any;
+  user: any;
+  isReply?: boolean;
+  busyLike: boolean;
+  deleting: boolean;
+  onReply: (id: string, username: string) => void;
+  onDelete: (id: string) => void;
+  onLike: (id: string, liked: boolean) => void;
+}) {
+  const liked = (c.comment_likes || []).some((l: any) => l.user_id === user?.id);
+  const likeN = (c.comment_likes || []).length;
+  const isOwn = !!user && c.user_id === user.id;
+  const username = c.profiles?.username || 'Anonymous';
+  const commentTime = formatDistanceToNow(new Date(c.created_at), { addSuffix: true, locale: id });
+
+  return (
+    <li className={`flex items-start gap-3 ${isReply ? 'ml-10 mt-3' : ''}`}>
+      <div
+        className={`${isReply ? 'w-7 h-7 text-xs' : 'w-9 h-9 text-sm'} shrink-0 rounded-full bg-gradient-to-br from-purple-600 to-blue-600 flex items-center justify-center font-bold text-white overflow-hidden`}
+      >
+        {c.profiles?.avatar_url ? (
+          <img src={c.profiles.avatar_url} alt={username} className="w-full h-full object-cover" />
+        ) : (
+          username.charAt(0).toUpperCase()
+        )}
+      </div>
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="text-sm font-semibold text-[var(--text)]">{username}</span>
+          <span className="text-xs text-[var(--text-muted)]">{commentTime}</span>
+        </div>
+        <p className="text-sm text-[var(--text-2)] whitespace-pre-wrap break-words mt-1">{c.content}</p>
+        <div className="flex items-center gap-4 mt-1.5">
+          <button
+            type="button"
+            aria-pressed={liked}
+            aria-label={liked ? 'Batal suka komentar' : 'Suka komentar'}
+            disabled={busyLike}
+            onClick={() => onLike(c.id, liked)}
+            className={`inline-flex items-center gap-1 text-xs font-semibold transition-colors disabled:opacity-50 ${liked ? 'text-rose-500' : 'text-[var(--text-muted)] hover:text-[var(--accent)]'}`}
+          >
+            <Heart size={12} fill={liked ? 'currentColor' : 'none'} strokeWidth={liked ? 0 : 2} />
+            {likeN > 0 ? likeN : 'Suka'}
+          </button>
+          <button
+            type="button"
+            aria-label={`Balas komentar ${username}`}
+            onClick={() => onReply(c.id, username)}
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--accent)] transition-colors"
+          >
+            <MessageCircle size={12} />
+            Balas
+          </button>
+          {isOwn && (
+            <button
+              type="button"
+              onClick={() => onDelete(c.id)}
+              disabled={deleting}
+              aria-label="Hapus komentar"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--text-muted)] hover:text-red-500 transition-colors disabled:opacity-40"
+            >
+              <Trash2 size={12} />
+              Hapus
+            </button>
+          )}
+        </div>
+      </div>
+    </li>
+  );
+}
 
 export default function PostDetailPage() {
   const params = useParams();
@@ -25,6 +107,8 @@ export default function PostDetailPage() {
   const [newComment, setNewComment] = useState('');
   const [sendingComment, setSendingComment] = useState(false);
   const [deletingCommentId, setDeletingCommentId] = useState<string | null>(null);
+  const [replyTo, setReplyTo] = useState<{ id: string; username: string } | null>(null);
+  const [busyCommentLike, setBusyCommentLike] = useState<string | null>(null);
 
   const postId = params.id as string;
 
@@ -63,7 +147,7 @@ export default function PostDetailPage() {
           *,
           profiles(username, avatar_url, full_name),
           likes(id, user_id),
-          comments(id, content, created_at, user_id, profiles(username, avatar_url))
+          comments(id, content, created_at, user_id, post_id, parent_id, profiles(username, avatar_url), comment_likes(id, user_id))
         `)
         .eq('id', postId)
         .single();
@@ -155,25 +239,40 @@ export default function PostDetailPage() {
     }
   };
 
+  const patchComment = (commentId: string, fn: (c: any) => any) => {
+    setPost((prev: any) =>
+      prev
+        ? { ...prev, comments: (prev.comments || []).map((c: any) => (c.id === commentId ? fn(c) : c)) }
+        : prev
+    );
+  };
+
   const handleSendComment = async () => {
     if (!user || sendingComment) return;
-    const content = newComment.trim();
-    if (!content) return;
+    const v = validateCommentText(newComment);
+    if (!v.ok) {
+      toast.error(v.error as string);
+      return;
+    }
+
+    const parentId = replyTo?.id ?? null;
+    const parentAuthor = parentId ? comments.find((c: any) => c.id === parentId)?.user_id : null;
 
     setSendingComment(true);
     try {
       const { data, error } = await supabase
         .from('comments')
-        .insert({ post_id: postId, user_id: user.id, content })
-        .select('id, content, created_at, user_id, profiles(username, avatar_url)')
+        .insert({ post_id: postId, user_id: user.id, content: v.content, parent_id: parentId })
+        .select('id, content, created_at, user_id, post_id, parent_id, profiles(username, avatar_url), comment_likes(id, user_id)')
         .single();
 
       if (error) throw error;
 
       setPost((prev: any) =>
-        prev ? { ...prev, comments: [...(prev.comments || []), data] } : prev
+        prev ? { ...prev, comments: [...(prev.comments || []), normalizeComment(data)] } : prev
       );
       setNewComment('');
+      setReplyTo(null);
 
       if (post?.user_id && post.user_id !== user.id) {
         void createNotification({
@@ -183,7 +282,18 @@ export default function PostDetailPage() {
           type: 'comment',
           postId,
           commentId: data.id,
-          message: 'berkomentar pada postingan Anda',
+          message: parentId ? 'membalas komentar pada postingan Anda' : 'berkomentar pada postingan Anda',
+        });
+      }
+      if (parentAuthor && parentAuthor !== user.id) {
+        void createNotification({
+          supabase,
+          userId: parentAuthor,
+          actorId: user.id,
+          type: 'comment',
+          postId,
+          commentId: data.id,
+          message: 'membalas komentar Anda',
         });
       }
     } catch (error) {
@@ -197,6 +307,7 @@ export default function PostDetailPage() {
   const handleDeleteComment = async (commentId: string) => {
     if (!user || deletingCommentId) return;
 
+    const removed = comments.filter((c: any) => c.id === commentId || c.parent_id === commentId);
     setDeletingCommentId(commentId);
     try {
       const { error } = await supabase
@@ -209,15 +320,67 @@ export default function PostDetailPage() {
 
       setPost((prev: any) =>
         prev
-          ? { ...prev, comments: (prev.comments || []).filter((c: any) => c.id !== commentId) }
+          ? {
+              ...prev,
+              comments: (prev.comments || []).filter(
+                (c: any) => c.id !== commentId && c.parent_id !== commentId
+              ),
+            }
           : prev
       );
       toast.success('Komentar dihapus');
     } catch (error) {
       console.error('Error deleting comment:', error);
+      setPost((prev: any) =>
+        prev ? { ...prev, comments: [...(prev.comments || []), ...removed] } : prev
+      );
       toast.error('Gagal menghapus komentar');
     } finally {
       setDeletingCommentId(null);
+    }
+  };
+
+  const handleCommentLike = async (commentId: string, liked: boolean) => {
+    if (!user) {
+      toast.error('Masuk untuk menyukai komentar');
+      return;
+    }
+    if (busyCommentLike) return;
+
+    const target = comments.find((c: any) => c.id === commentId);
+    setBusyCommentLike(commentId);
+    patchComment(commentId, (c) => applyCommentLike(c, user.id, !liked));
+    try {
+      if (liked) {
+        const { error } = await supabase
+          .from('comment_likes')
+          .delete()
+          .eq('comment_id', commentId)
+          .eq('user_id', user.id);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase
+          .from('comment_likes')
+          .insert({ comment_id: commentId, user_id: user.id });
+        if (error) throw error;
+        if (target && target.user_id !== user.id) {
+          void createNotification({
+            supabase,
+            userId: target.user_id,
+            actorId: user.id,
+            type: 'like',
+            postId,
+            commentId,
+            message: 'menyukai komentar Anda',
+          });
+        }
+      }
+    } catch (error) {
+      console.error('Error toggling comment like:', error);
+      patchComment(commentId, (c) => applyCommentLike(c, user.id, liked));
+      toast.error('Gagal menyukai komentar');
+    } finally {
+      setBusyCommentLike(null);
     }
   };
 
@@ -247,10 +410,9 @@ export default function PostDetailPage() {
     locale: id
   });
 
-  const comments = [...(post.comments || [])].sort(
-    (a: any, b: any) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
-  );
+  const comments = [...(post.comments || [])];
   const commentCount = comments.length;
+  const threads = buildThreads(comments) as { threads: any[]; totalRoots: number; hiddenRoots: number };
 
   return (
     <div className="min-h-screen bg-[var(--bg)] py-20 px-4">
@@ -377,57 +539,60 @@ export default function PostDetailPage() {
                   </p>
                 ) : (
                   <ul className="space-y-4">
-                    {comments.map((c: any) => {
-                      const commentTime = formatDistanceToNow(new Date(c.created_at), {
-                        addSuffix: true,
-                        locale: id,
-                      });
-                      const isOwn = !!user && c.user_id === user.id;
-                      return (
-                        <li key={c.id} className="flex items-start gap-3">
-                          <div className="w-9 h-9 shrink-0 rounded-full bg-gradient-to-br from-purple-600 to-blue-600 flex items-center justify-center text-sm font-bold text-white overflow-hidden">
-                            {c.profiles?.avatar_url ? (
-                              <img
-                                src={c.profiles.avatar_url}
-                                alt={c.profiles.username || 'User'}
-                                className="w-full h-full object-cover"
-                              />
-                            ) : (
-                              c.profiles?.username?.charAt(0).toUpperCase() || 'U'
-                            )}
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2">
-                              <span className="text-sm font-semibold text-[var(--text)]">
-                                {c.profiles?.username || 'Anonymous'}
-                              </span>
-                              <span className="text-xs text-[var(--text-muted)]">
-                                {commentTime}
-                              </span>
-                            </div>
-                            <p className="text-sm text-[var(--text-2)] whitespace-pre-wrap break-words mt-1">
-                              {c.content}
-                            </p>
-                          </div>
-                          {isOwn && (
-                            <button
-                              onClick={() => handleDeleteComment(c.id)}
-                              disabled={deletingCommentId === c.id}
-                              aria-label="Hapus komentar"
-                              title="Hapus komentar"
-                              className="p-2 rounded-lg text-[var(--text-muted)] hover:text-red-500 hover:bg-red-500/10 transition-colors disabled:opacity-40"
-                            >
-                              <Trash2 size={16} />
-                            </button>
-                          )}
-                        </li>
-                      );
-                    })}
+                    {threads.threads.map((t: any) => (
+                      <li key={t.id} className="space-y-1">
+                        <ul className="space-y-0">
+                          <CommentItem
+                            c={t}
+                            user={user}
+                            busyLike={busyCommentLike === t.id}
+                            deleting={deletingCommentId === t.id}
+                            onReply={(cid, uname) => {
+                              setReplyTo({ id: t.id, username: uname });
+                            }}
+                            onDelete={handleDeleteComment}
+                            onLike={handleCommentLike}
+                          />
+                          {t.replies.map((r: any) => (
+                            <CommentItem
+                              key={r.id}
+                              c={r}
+                              user={user}
+                              isReply
+                              busyLike={busyCommentLike === r.id}
+                              deleting={deletingCommentId === r.id}
+                              onReply={() => {
+                                setReplyTo({ id: t.id, username: t.profiles?.username || 'Anonymous' });
+                              }}
+                              onDelete={handleDeleteComment}
+                              onLike={handleCommentLike}
+                            />
+                          ))}
+                        </ul>
+                      </li>
+                    ))}
                   </ul>
                 )}
 
                 {/* Composer */}
                 {user ? (
+                  <div>
+                    {replyTo && (
+                      <div className="flex items-center gap-2 mb-2 text-xs text-[var(--accent)]">
+                        <CornerDownRight size={12} />
+                        <span>
+                          Membalas <strong>@{replyTo.username}</strong>
+                        </span>
+                        <button
+                          type="button"
+                          aria-label="Batal membalas"
+                          onClick={() => setReplyTo(null)}
+                          className="p-0.5 text-[var(--text-muted)] hover:text-[var(--text)]"
+                        >
+                          <X size={12} />
+                        </button>
+                      </div>
+                    )}
                   <div className="flex items-end gap-2">
                     <textarea
                       value={newComment}
@@ -439,7 +604,8 @@ export default function PostDetailPage() {
                         }
                       }}
                       rows={1}
-                      placeholder="Tulis komentar..."
+                      placeholder={replyTo ? `Balas @${replyTo.username}...` : 'Tulis komentar...'}
+                      aria-label={replyTo ? 'Tulis balasan' : 'Tulis komentar'}
                       className="input flex-1 resize-none max-h-32"
                     />
                     <button
@@ -452,6 +618,7 @@ export default function PostDetailPage() {
                       <Send size={16} />
                       <span>Kirim</span>
                     </button>
+                  </div>
                   </div>
                 ) : (
                   <div className="text-sm text-[var(--text-2)]">

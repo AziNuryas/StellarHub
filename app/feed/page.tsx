@@ -5,6 +5,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { createNotification } from '@/lib/notifications'
 import { applyLike } from '@/lib/posts/like-state.mjs';
+import { buildThreads, applyCommentLike, validateCommentText, normalizeComment } from '@/lib/comments/comment-state.mjs';
 import { toast } from 'sonner';
 import { useAuth } from '@/app/contexts/AuthContext';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -16,7 +17,7 @@ import {
   Repeat2, BarChart2, Flame, Link2, Flag,
   ArrowUp, UserPlus, UserCheck, Download,
   ZoomIn, ChevronLeft, ChevronRight, Plus,
-  Eye, Maximize2, Languages
+  Eye, Maximize2, Languages, Trash2, CornerDownRight
 } from 'lucide-react';
 
 /* ════════════════════════════════════════════
@@ -26,6 +27,8 @@ interface PostImage { id:string; post_id:string; url:string; order_index:number;
 interface Comment {
   id:string; content:string; created_at:string;
   user_id:string; post_id:string;
+  parent_id?:string|null;
+  comment_likes?:{ id:string; user_id:string }[];
   profiles:{ username:string; avatar_url:string|null };
 }
 interface Post {
@@ -380,12 +383,67 @@ function FollowBtn({me,target}:{me:string|null;target:string}) {
 /* ════════════════════════════════════════════
    POST CARD
 ════════════════════════════════════════════ */
-function PostCard({post,me,onLike,onComment,onDelete,onBookmark,bookmarked}:{
+function CommentRow({c,me,isReply,onReply,onDelete,onLike}:{
+  c:Comment;me:any;isReply:boolean;
+  onReply:(id:string,username:string)=>void;
+  onDelete:(id:string)=>void;
+  onLike:(id:string,liked:boolean)=>void;
+}) {
+  const liked=c.comment_likes?.some(l=>l.user_id===me?.id)??false;
+  const likeN=c.comment_likes?.length??0;
+  const mine=!!me&&me.id===c.user_id;
+  const pending=c.id.startsWith('opt-');
+  const uname=c.profiles?.username||'Explorer';
+  return (
+    <div className={`cmt-row${isReply?' cmt-reply':''}`}>
+      <a href={`/profile/${uname}`} style={{textDecoration:'none',flexShrink:0}}>
+        <Avatar name={uname} url={c.profiles?.avatar_url} size={isReply?28:32}/>
+      </a>
+      <div style={{flex:1,minWidth:0}}>
+        <div className="cmt-bubble">
+          <span className="cmt-nm">{uname}</span>
+          <p style={{fontSize:13.5,color:'var(--txt2)',lineHeight:1.62,margin:0,wordBreak:'break-word'}}>{c.content}</p>
+        </div>
+        <div className="cmt-actions">
+          <span style={{fontSize:11,color:'var(--muted)'}}>{pending?'mengirim…':timeAgo(c.created_at)}</span>
+          <button
+            type="button"
+            className={`cmt-act${liked?' is-on':''}`}
+            disabled={pending}
+            aria-pressed={liked}
+            aria-label={liked?'Batal suka komentar':'Suka komentar'}
+            onClick={()=>{if(!me){toast.error('Sign in to like');return;}onLike(c.id,liked);}}
+          >
+            <Heart size={12} fill={liked?'currentColor':'none'} strokeWidth={liked?0:2}/>{likeN>0?likeN:'Suka'}
+          </button>
+          <button
+            type="button"
+            className="cmt-act"
+            disabled={pending}
+            aria-label={`Balas komentar ${uname}`}
+            onClick={()=>{if(!me){toast.error('Sign in to reply');return;}onReply(c.id,uname);}}
+          >
+            <MessageCircle size={12}/>Balas
+          </button>
+          {mine&&!pending&&(
+            <button type="button" className="cmt-act cmt-del" aria-label="Hapus komentar" onClick={()=>onDelete(c.id)}>
+              <Trash2 size={12}/>Hapus
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PostCard({post,me,onLike,onComment,onDelete,onBookmark,onDeleteComment,onToggleCommentLike,bookmarked}:{
   post:Post;me:any;
   onLike:(id:string)=>void;
-  onComment:(id:string,text:string)=>Promise<void>;
+  onComment:(id:string,text:string,parentId?:string|null)=>Promise<void>;
   onDelete?:(id:string)=>void;
   onBookmark:(id:string)=>void;
+  onDeleteComment:(id:string,parentId:string)=>Promise<void>;
+  onToggleCommentLike:(id:string,parentId:string,liked:boolean)=>Promise<void>;
   bookmarked:boolean;
 }) {
   const [showCmt,setShowCmt]=useState(false);
@@ -396,6 +454,7 @@ function PostCard({post,me,onLike,onComment,onDelete,onBookmark,bookmarked}:{
   const [lbIdx,setLbIdx]=useState<number|null>(null);
   const [cmtPg,setCmtPg]=useState(1);
   const [likePulse,setLikePulse]=useState(0);
+  const [replyTo,setReplyTo]=useState<string|null>(null);
   const inputRef=useRef<HTMLInputElement>(null);
   const menuRef=useRef<HTMLDivElement>(null);
 
@@ -411,8 +470,9 @@ function PostCard({post,me,onLike,onComment,onDelete,onBookmark,bookmarked}:{
     ?[...post.post_images].sort((a,b)=>a.order_index-b.order_index).map(i=>i.url)
     :post.image_url?[post.image_url]:[]).filter(Boolean);
 
-  const shownCmts=post.comments?.slice(-(cmtPg*5))||[];
-  const moreCmts=(post.comments?.length||0)>cmtPg*5;
+  const {threads:cmtThreads,hiddenRoots}=buildThreads(post.comments||[],cmtPg,5) as {
+    threads:(Comment&{replies:Comment[]})[];totalRoots:number;hiddenRoots:number;
+  };
 
   useEffect(()=>{
     const fn=(e:MouseEvent)=>{if(menuRef.current&&!menuRef.current.contains(e.target as Node))setMenu(false);};
@@ -421,8 +481,13 @@ function PostCard({post,me,onLike,onComment,onDelete,onBookmark,bookmarked}:{
   },[]);
 
   const sendCmt=async()=>{
-    const t=cmtText.trim();if(!t||busy)return;
-    setBusy(true);await onComment(post.id,t);setCmtText('');setBusy(false);
+    const v=validateCommentText(cmtText);
+    if(!v.ok){toast.error(v.error);return;}
+    if(busy)return;
+    const parentId=replyTo;
+    setBusy(true);
+    await onComment(post.id,v.content,parentId);
+    setCmtText('');setReplyTo(null);setBusy(false);
   };
 
   const share=async()=>{
@@ -537,41 +602,60 @@ function PostCard({post,me,onLike,onComment,onDelete,onBookmark,bookmarked}:{
       {/* comments panel */}
       {showCmt&&(
         <div className="cmt-panel">
-          {moreCmts&&(
+          {hiddenRoots>0&&(
             <button className="load-more" onClick={()=>setCmtPg(v=>v+1)}>
-              Load more ({(post.comments?.length||0)-cmtPg*5} remaining)
+              Load more ({hiddenRoots} remaining)
             </button>
           )}
-          {shownCmts.map(c=>(
-            <div key={c.id} className="cmt-row">
-              <a href={`/profile/${c.profiles?.username}`} style={{textDecoration:'none',flexShrink:0}}>
-                <Avatar name={c.profiles?.username||'A'} url={c.profiles?.avatar_url} size={32}/>
-              </a>
-              <div style={{flex:1,minWidth:0}}>
-                <div className="cmt-bubble">
-                  <span className="cmt-nm">{c.profiles?.username||'Explorer'}</span>
-                  <p style={{fontSize:13.5,color:'var(--txt2)',lineHeight:1.62,margin:0,wordBreak:'break-word'}}>{c.content}</p>
+          {cmtThreads.length===0&&(
+            <p style={{fontSize:13,color:'var(--muted)',textAlign:'center',padding:'14px 0 4px'}}>
+              Belum ada komentar. Jadilah yang pertama!
+            </p>
+          )}
+          {cmtThreads.map(t=>(
+            <div key={t.id} className="cmt-thread">
+              <CommentRow
+                c={t} me={me} isReply={false}
+                onReply={(id,uname)=>{setReplyTo(id);inputRef.current?.focus();if(!cmtText)setCmtText('');toast.info(`Membalas @${uname}`,{id:'reply-to'});}}
+                onDelete={(id)=>onDeleteComment(post.id,id)}
+                onLike={(id,liked)=>onToggleCommentLike(post.id,id,liked)}
+              />
+              {t.replies.length>0&&(
+                <div className="cmt-replies">
+                  {t.replies.map(r=>(
+                    <CommentRow
+                      key={r.id} c={r} me={me} isReply
+                      onReply={()=>{setReplyTo(t.id);inputRef.current?.focus();toast.info(`Membalas @${t.profiles?.username||'Explorer'}`,{id:'reply-to'});}}
+                      onDelete={(id)=>onDeleteComment(post.id,id)}
+                      onLike={(id,liked)=>onToggleCommentLike(post.id,id,liked)}
+                    />
+                  ))}
                 </div>
-                <div style={{display:'flex',gap:12,marginTop:5,paddingLeft:2}}>
-                  <span style={{fontSize:11,color:'var(--muted)'}}>{timeAgo(c.created_at)}</span>
-                  <button style={{fontSize:11,color:'var(--muted)',background:'none',border:'none',cursor:'pointer',fontWeight:600,padding:0}}>Like</button>
-                  <button style={{fontSize:11,color:'var(--muted)',background:'none',border:'none',cursor:'pointer',fontWeight:600,padding:0}}>Reply</button>
-                </div>
-              </div>
+              )}
             </div>
           ))}
           {me?(
             <div className="cmt-ir">
               <Avatar name={me?.username||me?.email||'A'} size={34}/>
-              <div className="cmt-wrap">
-                <input ref={inputRef} value={cmtText} onChange={e=>setCmtText(e.target.value)}
-                  onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendCmt();}}}
-                  placeholder="Add a comment…" className="cmt-inp"/>
-                {cmtText.trim()&&(
-                  <button onClick={sendCmt} disabled={busy} className="cmt-snd">
-                    {busy?<Loader2 style={{width:13,height:13,animation:'spin 1s linear infinite'}}/>:<Send style={{width:13,height:13}}/>}
-                  </button>
+              <div style={{flex:1,minWidth:0}}>
+                {replyTo&&(
+                  <div className="cmt-replying">
+                    <CornerDownRight size={12}/>
+                    <span>Membalas <strong>@{cmtThreads.find(t=>t.id===replyTo)?.profiles?.username||'komentar'}</strong></span>
+                    <button type="button" aria-label="Batal membalas" onClick={()=>setReplyTo(null)}><X size={12}/></button>
+                  </div>
                 )}
+                <div className="cmt-wrap">
+                  <input ref={inputRef} value={cmtText} onChange={e=>setCmtText(e.target.value)}
+                    aria-label={replyTo?'Tulis balasan':'Tulis komentar'}
+                    onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendCmt();}if(e.key==='Escape'){setReplyTo(null);}}}
+                    placeholder={replyTo?'Tulis balasan…':'Add a comment…'} className="cmt-inp"/>
+                  {cmtText.trim()&&(
+                    <button onClick={sendCmt} disabled={busy} aria-label="Kirim komentar" className="cmt-snd">
+                      {busy?<Loader2 style={{width:13,height:13,animation:'spin 1s linear infinite'}}/>:<Send style={{width:13,height:13}}/>}
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           ):(
@@ -957,8 +1041,22 @@ html{scroll-behavior:smooth}body{overflow-x:hidden}
 .pmenu-item:hover{background:var(--hover-bg);color:var(--txt)}
 .pmenu-del{color:rgba(248,113,113,.7) !important}.pmenu-del:hover{background:rgba(239,68,68,.08) !important;color:#f87171 !important}
 .cmt-panel{border-top:1px solid var(--border2);padding:8px 20px 16px}
-.cmt-row{position:relative;display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--row-line)}
-.cmt-row:has(+ .cmt-row)::before{content:'';position:absolute;left:15px;top:10px;bottom:-11px;width:2px;border-radius:2px;background:var(--cmt-line);pointer-events:none}
+.cmt-thread{position:relative}
+.cmt-thread + .cmt-thread .cmt-row:first-child{border-top:1px solid var(--row-line)}
+.cmt-row{position:relative;display:flex;gap:10px;padding:10px 0}
+.cmt-replies{position:relative;margin-left:16px;padding-left:14px}
+.cmt-replies::before{content:'';position:absolute;left:0;top:2px;bottom:14px;width:2px;border-radius:2px;background:var(--cmt-line)}
+.cmt-reply{padding:7px 0}
+.cmt-reply .cmt-bubble{border-radius:0 12px 12px 12px;padding:7px 11px}
+.cmt-actions{display:flex;align-items:center;gap:14px;margin-top:5px;padding-left:2px}
+.cmt-act{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;color:var(--muted);background:none;border:none;padding:2px 0;cursor:pointer;font-family:'DM Sans',sans-serif;transition:color .16s}
+.cmt-act:hover:not(:disabled){color:var(--accent)}
+.cmt-act.is-on{color:#f43f5e}
+.cmt-act:disabled{opacity:.55;cursor:default}
+.cmt-del:hover:not(:disabled){color:#f43f5e}
+.cmt-replying{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--accent);margin:0 0 6px 6px}
+.cmt-replying button{background:none;border:none;color:var(--muted);cursor:pointer;display:flex;padding:2px}
+.cmt-replying button:hover{color:var(--txt)}
 .cmt-bubble{background:var(--surface-1);border-radius:0 14px 14px 14px;padding:9px 13px}
 .cmt-nm{font-size:12.5px;font-weight:700;color:var(--txt);font-family:'Archivo Black',sans-serif;display:block;margin-bottom:3px}
 .cmt-ir{display:flex;gap:10px;align-items:center;padding-top:12px}
@@ -1074,7 +1172,7 @@ export default function FeedPage() {
       const ids = missing.map(r => r.id);
       const { data: cmts } = await supabase
         .from('comments')
-        .select('id, content, created_at, user_id, post_id, profiles(username, avatar_url)')
+        .select('id, content, created_at, user_id, post_id, parent_id, profiles(username, avatar_url), comment_likes(id, user_id)')
         .in('post_id', ids)
         .order('created_at', { ascending: true });
       const byPost = new Map<string, any[]>();
@@ -1096,7 +1194,7 @@ export default function FeedPage() {
       console.log('Fetching posts...');
       
       const queryPromise = supabase.from('posts')
-        .select('*, profiles(username, avatar_url), likes(id, user_id), comments(id, content, created_at, user_id, post_id, profiles(username, avatar_url)), post_images(id, url, order_index)')
+        .select('*, profiles(username, avatar_url), likes(id, user_id), comments(id, content, created_at, user_id, post_id, parent_id, profiles(username, avatar_url), comment_likes(id, user_id)), post_images(id, url, order_index)')
         .order('created_at', { ascending: false })
         .limit(15);
 
@@ -1109,7 +1207,7 @@ export default function FeedPage() {
         // Fallback for missing post_images
         const fallback = await withTimeout(
           supabase.from('posts')
-            .select('*, profiles(username, avatar_url), likes(id, user_id), comments(id, content, created_at, user_id, post_id, profiles(username, avatar_url))')
+            .select('*, profiles(username, avatar_url), likes(id, user_id), comments(id, content, created_at, user_id, post_id, parent_id, profiles(username, avatar_url), comment_likes(id, user_id))')
             .order('created_at', { ascending: false })
             .limit(15),
           10000,
@@ -1206,25 +1304,71 @@ export default function FeedPage() {
     }
   };
 
-  const handleComment=async(postId:string,text:string)=>{
+  const handleComment=async(postId:string,text:string,parentId?:string|null)=>{
     if(!user){toast.error('Sign in to comment');return;}
     const post = posts.find(p=>p.id===postId);
     const tempId='opt-'+Date.now();
-    const opt:Comment={id:tempId,content:text,created_at:new Date().toISOString(),user_id:user.id,post_id:postId,profiles:{username:user.username||user.email?.split('@')[0]||'You',avatar_url:null}};
+    const opt:Comment={id:tempId,content:text,created_at:new Date().toISOString(),user_id:user.id,post_id:postId,parent_id:parentId??null,comment_likes:[],profiles:{username:user.username||user.email?.split('@')[0]||'You',avatar_url:null}};
     setPosts(prev=>prev.map(p=>p.id!==postId?p:{...p,comments:[...(p.comments||[]),opt]}));
     try{
       const {data: ins, error} = await supabase.from('comments')
-        .insert({post_id:postId,user_id:user.id,content:text})
-        .select('id, content, created_at, user_id, post_id, profiles(username, avatar_url)')
+        .insert({post_id:postId,user_id:user.id,content:text,parent_id:parentId??null})
+        .select('id, content, created_at, user_id, post_id, parent_id, profiles(username, avatar_url), comment_likes(id, user_id)')
         .single();
       if (error) throw error;
       // Swap the optimistic row for the persisted one (real id, real profile).
-      setPosts(prev=>prev.map(p=>p.id!==postId?p:{...p,comments:(p.comments||[]).map(c=>c.id===tempId?{...opt,id:ins.id,profiles:ins.profiles??opt.profiles}:c)}));
-      if(post&&post.user_id!==user.id)void createNotification({supabase,userId:post.user_id,actorId:user.id,type:'comment',postId,commentId:ins.id,message:'berkomentar pada postingan Anda'});
+      setPosts(prev=>prev.map(p=>p.id!==postId?p:{...p,comments:(p.comments||[]).map(c=>c.id===tempId?normalizeComment(ins):c)}));
+      if(post&&post.user_id!==user.id){
+        const parentAuthor = parentId ? (post.comments||[]).find(c=>c.id===parentId)?.user_id : null;
+        void createNotification({supabase,userId:post.user_id,actorId:user.id,type:'comment',postId,commentId:ins.id,message:parentId?'membalas komentar pada postingan Anda':'berkomentar pada postingan Anda'});
+        if(parentAuthor&&parentAuthor!==user.id)void createNotification({supabase,userId:parentAuthor,actorId:user.id,type:'comment',postId,commentId:ins.id,message:'membalas komentar Anda'});
+      }
     }catch(e:any){
       // Roll the optimistic comment back so the UI matches the database.
       setPosts(prev=>prev.map(p=>p.id!==postId?p:{...p,comments:(p.comments||[]).filter(c=>c.id!==tempId)}));
       toast.error(e?.message||'Gagal mengirim komentar');
+    }
+  };
+
+  const patchComment=(postId:string,commentId:string,fn:(c:Comment)=>Comment)=>{
+    setPosts(prev=>prev.map(p=>p.id!==postId?p:{...p,comments:(p.comments||[]).map(c=>c.id===commentId?fn(c):c)}));
+  };
+
+  const handleDeleteComment=async(postId:string,commentId:string)=>{
+    if(!user)return;
+    if(commentId.startsWith('opt-'))return;
+    const post = posts.find(p=>p.id===postId);
+    const removed = (post?.comments||[]).filter(c=>c.id===commentId||c.parent_id===commentId);
+    // Remove the comment together with its replies, then restore on failure.
+    setPosts(prev=>prev.map(p=>p.id!==postId?p:{...p,comments:(p.comments||[]).filter(c=>c.id!==commentId&&c.parent_id!==commentId)}));
+    try{
+      const {error} = await supabase.from('comments').delete().eq('id',commentId).eq('user_id',user.id);
+      if(error)throw error;
+      toast.success('Komentar dihapus');
+    }catch(e:any){
+      setPosts(prev=>prev.map(p=>p.id!==postId?p:{...p,comments:[...(p.comments||[]),...removed]}));
+      toast.error(e?.message||'Gagal menghapus komentar');
+    }
+  };
+
+  const handleCommentLike=async(postId:string,commentId:string,liked:boolean)=>{
+    if(!user){toast.error('Sign in to like');return;}
+    if(commentId.startsWith('opt-'))return;
+    const post = posts.find(p=>p.id===postId);
+    const target = (post?.comments||[]).find(c=>c.id===commentId);
+    patchComment(postId,commentId,c=>applyCommentLike(c,user.id,!liked));
+    try{
+      if(liked){
+        const {error} = await supabase.from('comment_likes').delete().eq('comment_id',commentId).eq('user_id',user.id);
+        if(error)throw error;
+      }else{
+        const {error} = await supabase.from('comment_likes').insert({comment_id:commentId,user_id:user.id});
+        if(error)throw error;
+        if(target&&target.user_id!==user.id)void createNotification({supabase,userId:target.user_id,actorId:user.id,type:'like',postId,commentId,message:'menyukai komentar Anda'});
+      }
+    }catch(e:any){
+      patchComment(postId,commentId,c=>applyCommentLike(c,user.id,liked));
+      toast.error(e?.message||'Gagal memproses suka komentar');
     }
   };
 
@@ -1313,6 +1457,7 @@ export default function FeedPage() {
             visible.map(p=>(
               <PostCard key={p.id} post={p} me={user}
                 onLike={handleLike} onComment={handleComment} onDelete={handleDelete}
+                onDeleteComment={handleDeleteComment} onToggleCommentLike={handleCommentLike}
                 onBookmark={handleBookmark} bookmarked={bookmarks.has(p.id)}/>
             ))
           )}
