@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 
 type Theme = 'dark' | 'light' | 'system';
 
@@ -12,48 +12,58 @@ interface ThemeContextType {
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
-export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setTheme] = useState<Theme>('dark');
+const STORAGE_KEY = 'stellarhub_theme';
 
-  useEffect(() => {
-    // Load theme dari localStorage
-    const savedTheme = localStorage.getItem('stellarhub_theme') as Theme | null;
-    if (savedTheme) {
-      setTheme(savedTheme);
-      applyTheme(savedTheme);
-    } else {
-      // Default ke dark
-      setTheme('dark');
-      applyTheme('dark');
-    }
+function resolveTheme(theme: Theme): 'dark' | 'light' {
+  if (theme !== 'system') return theme;
+  if (typeof window === 'undefined') return 'dark';
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+/**
+ * The real theme attribute is set before paint by the inline script in
+ * app/layout.tsx. This provider keeps React state in sync with it so the
+ * toggle icon, toasts and any theme-dependent styles never flash.
+ */
+export function ThemeProvider({ children }: { children: React.ReactNode }) {
+  const [theme, setThemeState] = useState<Theme>('dark');
+
+  const applyTheme = useCallback((next: Theme) => {
+    document.documentElement.setAttribute('data-theme', resolveTheme(next));
   }, []);
 
-  const applyTheme = (newTheme: Theme) => {
-    const root = document.documentElement;
-    
-    if (newTheme === 'system') {
-      const systemTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-      root.setAttribute('data-theme', systemTheme);
-    } else {
-      root.setAttribute('data-theme', newTheme);
-    }
-    
-    // Simpan ke localStorage
-    localStorage.setItem('stellarhub_theme', newTheme);
-  };
+  useEffect(() => {
+    // Adopt whatever the pre-hydration script already applied.
+    const saved = localStorage.getItem(STORAGE_KEY) as Theme | null;
+    const initial = saved ?? 'dark';
+    setThemeState(initial);
+    applyTheme(initial);
 
-  const handleSetTheme = (newTheme: Theme) => {
-    setTheme(newTheme);
-    applyTheme(newTheme);
-  };
+    if (initial !== 'system') return;
 
-  const toggleTheme = () => {
-    const newTheme = theme === 'dark' ? 'light' : theme === 'light' ? 'dark' : 'dark';
-    handleSetTheme(newTheme);
-  };
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = () => applyTheme('system');
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, [applyTheme]);
+
+  const setTheme = useCallback(
+    (next: Theme) => {
+      setThemeState(next);
+      localStorage.setItem(STORAGE_KEY, next);
+      applyTheme(next);
+    },
+    [applyTheme],
+  );
+
+  const toggleTheme = useCallback(() => {
+    // Toggle away from whatever the user currently sees.
+    const current = resolveTheme(theme);
+    setTheme(current === 'dark' ? 'light' : 'dark');
+  }, [theme, setTheme]);
 
   return (
-    <ThemeContext.Provider value={{ theme, setTheme: handleSetTheme, toggleTheme }}>
+    <ThemeContext.Provider value={{ theme, setTheme, toggleTheme }}>
       {children}
     </ThemeContext.Provider>
   );

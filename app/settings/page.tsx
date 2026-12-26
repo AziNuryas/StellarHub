@@ -219,9 +219,9 @@ export default function SettingsPage() {
     
     setSaving(true);
     try {
-      // Simpan theme ke localStorage dan apply
-      localStorage.setItem('stellarhub_theme', preferences.theme);
-      document.documentElement.setAttribute('data-theme', preferences.theme);
+      // Persist through the theme context: it resolves 'system' and keeps the
+      // React state in sync (setting data-theme="system" has no CSS tokens).
+      setTheme(preferences.theme as 'dark' | 'light' | 'system');
       
       // Cek apakah sudah ada preferences
       const { data: existing } = await supabase
@@ -361,8 +361,10 @@ export default function SettingsPage() {
   // =====================================================
   // PREVIEW THEME
   // =====================================================
-  const previewTheme = (theme: string) => {
-    document.documentElement.setAttribute('data-theme', theme);
+  const previewTheme = (next: 'dark' | 'light' | 'system') => {
+    // Go through the theme context so the choice is persisted in localStorage
+    // and survives a reload (previously only the DOM attribute changed).
+    setTheme(next);
   };
   
   // =====================================================
@@ -876,9 +878,8 @@ export default function SettingsPage() {
                       className={`theme-card ${preferences.theme === 'system' ? 'active' : ''}`}
                       onClick={() => {
                         setPreferences({ ...preferences, theme: 'system' });
-                        // System theme mengikuti preferensi OS
-                        const systemTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-                        previewTheme(systemTheme);
+                        // 'system' resolves against the OS preference inside the provider.
+                        previewTheme('system');
                       }}
                     >
                       <div className="theme-preview system-preview">

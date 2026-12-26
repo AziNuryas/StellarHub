@@ -1299,8 +1299,10 @@ export default function FeedPage() {
         if(!alreadyLiked)void createNotification({supabase,userId:post?.user_id,actorId:user.id,type:'like',postId,message:'menyukai postingan Anda'});
       }
     }catch{
+      // Revert the optimistic like in place; a full refetch here would wipe
+      // scroll position and any in-flight comment state.
+      setPosts(prev=>prev.map(p=>p.id===postId?applyLike(p,user.id,alreadyLiked):p));
       toast.error('Gagal memproses like');
-      void fetchPosts();
     }
   };
 
