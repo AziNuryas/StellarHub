@@ -15,15 +15,102 @@ import {
 const FONT_HEADING = "'Outfit', 'Clash Display', system-ui, sans-serif"
 const FONT_BODY = "'Space Grotesk', 'Inter', system-ui, sans-serif"
 
+/* Landing colours are theme tokens so the marketing page follows the same
+   light/dark switch as the rest of the app. Defaults are the dark palette;
+   `[data-theme="light"]` overrides them below. */
 const COLORS = {
-  bg: '#05070f',
-  bgCard: 'linear-gradient(160deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.01) 100%)',
-  border: 'rgba(255, 255, 255, 0.08)',
-  textMain: '#f8fafc',
-  textMuted: '#94a3b8',
-  accentSoft: '#818cf8',
-  accentSecondary: '#f59e0b' // Gold for JWST
+  bg: 'var(--lp-bg)',
+  bgCard: 'var(--lp-card-grad)',
+  border: 'var(--lp-border)',
+  textMain: 'var(--lp-text)',
+  textMuted: 'var(--lp-muted)',
+  accentSoft: 'var(--lp-accent)',
+  accentSecondary: 'var(--lp-accent-2)',
+  gradStart: 'var(--lp-grad-start)',
+  panel: 'var(--lp-panel)',
+  s1: 'var(--lp-s1)',
+  s2: 'var(--lp-s2)',
+  s3: 'var(--lp-s3)',
+  s4: 'var(--lp-s4)',
+  s5: 'var(--lp-s5)',
+  s8: 'var(--lp-s8)',
+  s10: 'var(--lp-s10)',
+  s20: 'var(--lp-s20)',
+  hi: 'var(--lp-hi)',
+  strong: 'var(--lp-strong)',
+  shadow: 'var(--lp-shadow)',
+  shadowLg: 'var(--lp-shadow-lg)',
+  shadowXl: 'var(--lp-shadow-xl)',
+  invertBg: 'var(--lp-invert-bg)',
+  invertFg: 'var(--lp-invert-fg)',
+  mockStrong: 'var(--lp-mock-strong)',
+  mockDim: 'var(--lp-mock-dim)',
+  overlay: 'var(--lp-overlay)',
+  text2: 'var(--lp-text-2)'
 }
+
+const LANDING_THEME_CSS = `
+  .lp-root {
+    --lp-bg: #05070f;
+    --lp-card-grad: linear-gradient(160deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.01) 100%);
+    --lp-border: rgba(255,255,255,0.08);
+    --lp-text: #f8fafc;
+    --lp-muted: #94a3b8;
+    --lp-text-2: #cbd5e1;
+    --lp-accent: #818cf8;
+    --lp-accent-2: #f59e0b;
+    --lp-panel: rgba(10,12,20,0.8);
+    --lp-s1: rgba(255,255,255,0.01);
+    --lp-s2: rgba(255,255,255,0.02);
+    --lp-s3: rgba(255,255,255,0.03);
+    --lp-s4: rgba(255,255,255,0.04);
+    --lp-s5: rgba(255,255,255,0.05);
+    --lp-s8: rgba(255,255,255,0.08);
+    --lp-s10: rgba(255,255,255,0.1);
+    --lp-s20: rgba(255,255,255,0.2);
+    --lp-hi: rgba(255,255,255,0.05);
+    --lp-strong: #ffffff;
+    --lp-grad-start: #ffffff;
+    --lp-shadow: rgba(0,0,0,0.5);
+    --lp-shadow-lg: rgba(0,0,0,0.6);
+    --lp-shadow-xl: rgba(0,0,0,0.8);
+    --lp-invert-bg: #f8fafc;
+    --lp-invert-fg: #000000;
+    --lp-mock-strong: #ffffff;
+    --lp-mock-dim: rgba(255,255,255,0.2);
+    --lp-overlay: rgba(0,0,0,0.8);
+  }
+  [data-theme="light"] .lp-root {
+    --lp-bg: #f8fafc;
+    --lp-card-grad: linear-gradient(160deg, #ffffff 0%, #f8fafc 100%);
+    --lp-border: rgba(15,23,42,0.09);
+    --lp-text: #0f172a;
+    --lp-muted: #475569;
+    --lp-text-2: #334155;
+    --lp-accent: #6d28d9;
+    --lp-accent-2: #b45309;
+    --lp-panel: rgba(255,255,255,0.92);
+    --lp-s1: rgba(15,23,42,0.015);
+    --lp-s2: rgba(15,23,42,0.025);
+    --lp-s3: rgba(15,23,42,0.035);
+    --lp-s4: rgba(15,23,42,0.045);
+    --lp-s5: rgba(15,23,42,0.055);
+    --lp-s8: rgba(15,23,42,0.08);
+    --lp-s10: rgba(15,23,42,0.1);
+    --lp-s20: rgba(15,23,42,0.18);
+    --lp-hi: rgba(15,23,42,0.05);
+    --lp-strong: #0f172a;
+    --lp-grad-start: #0f172a;
+    --lp-shadow: rgba(15,23,42,0.08);
+    --lp-shadow-lg: rgba(15,23,42,0.12);
+    --lp-shadow-xl: rgba(15,23,42,0.16);
+    --lp-invert-bg: #0f172a;
+    --lp-invert-fg: #ffffff;
+    --lp-mock-strong: #0f172a;
+    --lp-mock-dim: rgba(15,23,42,0.18);
+    --lp-overlay: rgba(15,23,42,0.55);
+  }
+`
 
 const STATS = [
   { val: '10K+', label: 'Astronom Amatir', icon: Users, color: '#3b82f6' },
@@ -302,16 +389,17 @@ export default function StellarHubLanding() {
   }, [])
 
   return (
-    <div style={{ backgroundColor: COLORS.bg, color: COLORS.textMain, minHeight: '100svh', fontFamily: FONT_BODY, overflowX: 'hidden', position: 'relative' }}>
+    <div className="lp-root" style={{ backgroundColor: COLORS.bg, color: COLORS.textMain, minHeight: '100svh', fontFamily: FONT_BODY, overflowX: 'hidden', position: 'relative' }}>
       
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+        ${LANDING_THEME_CSS}
         
         .font-heading { font-family: ${FONT_HEADING}; }
         .font-body { font-family: ${FONT_BODY}; }
 
         .gradient-text {
-          background: linear-gradient(135deg, #ffffff 0%, ${COLORS.accentSoft} 100%);
+          background: linear-gradient(135deg, ${COLORS.gradStart} 0%, ${COLORS.accentSoft} 100%);
           -webkit-background-clip: text;
           -webkit-text-fill-color: transparent;
           background-clip: text;
@@ -320,7 +408,7 @@ export default function StellarHubLanding() {
         .glass-card {
           background: ${COLORS.bgCard};
           border: 1px solid ${COLORS.border};
-          box-shadow: inset 0 1px 0 rgba(255,255,255,0.05), 0 10px 30px rgba(0,0,0,0.5);
+          box-shadow: inset 0 1px 0 ${COLORS.hi}, 0 10px 30px ${COLORS.shadow};
           backdrop-filter: blur(16px);
           -webkit-backdrop-filter: blur(16px);
           transition: all 0.5s cubic-bezier(0.16, 1, 0.3, 1);
@@ -331,7 +419,7 @@ export default function StellarHubLanding() {
           content: '';
           position: absolute;
           top: 0; left: -100%; width: 50%; height: 100%;
-          background: linear-gradient(to right, transparent, rgba(255,255,255,0.03), transparent);
+          background: linear-gradient(to right, transparent, ${COLORS.s3}, transparent);
           transform: skewX(-20deg);
           transition: all 0.7s ease;
         }
@@ -341,11 +429,11 @@ export default function StellarHubLanding() {
         .glass-card:hover {
           transform: translateY(-6px) scale(1.01);
           border-color: rgba(129, 140, 248, 0.3);
-          box-shadow: inset 0 1px 0 rgba(255,255,255,0.1), 0 20px 40px rgba(0,0,0,0.6), 0 0 20px rgba(129, 140, 248, 0.15);
+          box-shadow: inset 0 1px 0 ${COLORS.s10}, 0 20px 40px ${COLORS.shadowLg}, 0 0 20px rgba(129, 140, 248, 0.15);
         }
 
         .btn-glow { transition: all 0.4s ease; }
-        .btn-glow:hover { transform: translateY(-3px) scale(1.02); box-shadow: 0 15px 35px rgba(255,255,255,0.2); }
+        .btn-glow:hover { transform: translateY(-3px) scale(1.02); box-shadow: 0 15px 35px ${COLORS.s20}; }
 
         .faq-card {
           transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
@@ -354,7 +442,7 @@ export default function StellarHubLanding() {
         .faq-card.open {
           background: rgba(129, 140, 248, 0.03);
           border-color: rgba(129, 140, 248, 0.2);
-          box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+          box-shadow: 0 10px 30px ${COLORS.shadow};
         }
         .faq-answer {
           display: grid;
@@ -370,7 +458,7 @@ export default function StellarHubLanding() {
         /* 3D Transform Component for Telescope (JWST) */
         .telescope-3d {
           transform: perspective(600px) rotateX(45deg) rotateY(-15deg);
-          filter: drop-shadow(10px 20px 15px rgba(0,0,0,0.6));
+          filter: drop-shadow(10px 20px 15px ${COLORS.shadowLg});
           display: flex;
           align-items: center;
           justify-content: center;
@@ -380,7 +468,7 @@ export default function StellarHubLanding() {
       {/* ─── SATELLITE 1: Cursor Orbit ─── */}
       <div ref={cursorSatelliteRef} style={{ position: 'fixed', top: -24, left: -24, zIndex: 100, pointerEvents: 'none', width: 48, height: 48, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <div style={{ position: 'absolute', width: '150%', height: '150%', background: COLORS.accentSoft, borderRadius: '50%', filter: 'blur(20px)', opacity: 0.6 }}></div>
-        <Satellite size={32} color="#ffffff" style={{ position: 'relative', zIndex: 1, filter: 'drop-shadow(0 0 10px rgba(255,255,255,0.8))' }} />
+        <Satellite size={32} color={COLORS.strong} style={{ position: 'relative', zIndex: 1, filter: `drop-shadow(0 0 10px ${COLORS.strong})` }} />
         <div style={{ position: 'absolute', right: '50%', top: '50%', width: 60, height: 2, background: `linear-gradient(to right, transparent, ${COLORS.accentSoft})`, transform: 'translateY(-50%)', opacity: 0.8 }} />
       </div>
 
@@ -454,7 +542,7 @@ export default function StellarHubLanding() {
 
       {/* ─── DYNAMIC BACKGROUND ─── */}
       <div style={{ position: 'fixed', inset: 0, zIndex: -1, pointerEvents: 'none' }}>
-        <div style={{ position: 'absolute', inset: 0, backgroundImage: 'radial-gradient(circle at center, rgba(255,255,255,0.03) 1px, transparent 1px)', backgroundSize: '32px 32px', maskImage: 'radial-gradient(ellipse at center 40%, black 10%, transparent 80%)', WebkitMaskImage: 'radial-gradient(ellipse at center 40%, black 10%, transparent 80%)' }} />
+        <div style={{ position: 'absolute', inset: 0, backgroundImage: `radial-gradient(circle at center, ${COLORS.s3} 1px, transparent 1px)`, backgroundSize: '32px 32px', maskImage: 'radial-gradient(ellipse at center 40%, black 10%, transparent 80%)', WebkitMaskImage: 'radial-gradient(ellipse at center 40%, black 10%, transparent 80%)' }} />
         <div style={{ position: 'absolute', top: '10%', left: '50%', transform: 'translateX(-50%)', width: '60vw', height: '60vw', background: 'radial-gradient(circle, rgba(129,140,248,0.05) 0%, transparent 60%)', filter: 'blur(80px)' }} />
       </div>
 
@@ -467,9 +555,9 @@ export default function StellarHubLanding() {
           
           <div style={{ maxWidth: 900, margin: '0 auto', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', position: 'relative' }}>
             
-            <div className="hero-badge" style={{ display: 'inline-flex', alignItems: 'center', gap: 10, padding: '8px 24px', borderRadius: 999, border: `1px solid ${COLORS.border}`, background: 'rgba(255,255,255,0.02)', backdropFilter: 'blur(10px)', marginBottom: 32 }}>
+            <div className="hero-badge" style={{ display: 'inline-flex', alignItems: 'center', gap: 10, padding: '8px 24px', borderRadius: 999, border: `1px solid ${COLORS.border}`, background: COLORS.s2, backdropFilter: 'blur(10px)', marginBottom: 32 }}>
               <Sparkles size={14} color={COLORS.accentSoft} />
-              <span className="font-heading" style={{ fontSize: 13, fontWeight: 500, letterSpacing: '0.08em', color: '#cbd5e1', textTransform: 'uppercase' }}>Jaringan Astronomi Nusantara</span>
+              <span className="font-heading" style={{ fontSize: 13, fontWeight: 500, letterSpacing: '0.08em', color: COLORS.text2, textTransform: 'uppercase' }}>Jaringan Astronomi Nusantara</span>
             </div>
 
             <h1 className="font-heading" style={{ fontSize: 'clamp(3rem, 7vw, 5.5rem)', fontWeight: 800, letterSpacing: '-0.02em', lineHeight: 1.1, marginBottom: 32 }}>
@@ -484,7 +572,7 @@ export default function StellarHubLanding() {
             <div style={{ display: 'flex', gap: 16, alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', marginBottom: '80px' }}>
               <Link href={user ? '/feed' : '/register'} className="hero-btn btn-glow font-heading" style={{
                 display: 'inline-flex', alignItems: 'center', gap: 10, padding: '16px 36px', borderRadius: 14,
-                background: COLORS.textMain, color: '#000', fontSize: 16, fontWeight: 600, textDecoration: 'none'
+                background: COLORS.invertBg, color: COLORS.invertFg, fontSize: 16, fontWeight: 600, textDecoration: 'none'
               }}>
                 {user ? 'Buka Dashboard' : 'Mulai Jelajah'} <ArrowRight size={18} />
               </Link>
@@ -492,45 +580,45 @@ export default function StellarHubLanding() {
           </div>
 
           {/* Feed Mockup Preview */}
-          <div className="mockup-preview mockup-tilt" style={{ width: '100%', maxWidth: 1000, margin: '0 24px', borderRadius: 24, background: 'rgba(10,12,20,0.8)', border: `1px solid ${COLORS.border}`, backdropFilter: 'blur(30px)', boxShadow: '0 40px 100px -20px rgba(0,0,0,0.8), inset 0 1px 0 rgba(255,255,255,0.05)', overflow: 'hidden', transformStyle: 'preserve-3d', willChange: 'transform' }}>
-            <div style={{ padding: '16px 24px', borderBottom: `1px solid ${COLORS.border}`, display: 'flex', alignItems: 'center', gap: 12, background: 'rgba(255,255,255,0.02)' }}>
+          <div className="mockup-preview mockup-tilt" style={{ width: '100%', maxWidth: 1000, margin: '0 24px', borderRadius: 24, background: COLORS.panel, border: `1px solid ${COLORS.border}`, backdropFilter: 'blur(30px)', boxShadow: `0 40px 100px -20px ${COLORS.shadowXl}, inset 0 1px 0 ${COLORS.hi}`, overflow: 'hidden', transformStyle: 'preserve-3d', willChange: 'transform' }}>
+            <div style={{ padding: '16px 24px', borderBottom: `1px solid ${COLORS.border}`, display: 'flex', alignItems: 'center', gap: 12, background: COLORS.s2 }}>
               <div style={{ display: 'flex', gap: 8 }}>
                 <div style={{ width: 12, height: 12, borderRadius: '50%', background: '#ef4444', opacity: 0.5 }} />
                 <div style={{ width: 12, height: 12, borderRadius: '50%', background: '#eab308', opacity: 0.5 }} />
                 <div style={{ width: 12, height: 12, borderRadius: '50%', background: '#22c55e', opacity: 0.5 }} />
               </div>
-              <div style={{ margin: '0 auto', fontSize: 12, color: COLORS.textMuted, fontWeight: 500, fontFamily: 'monospace', padding: '4px 16px', borderRadius: 6, background: 'rgba(255,255,255,0.03)' }}>
+              <div style={{ margin: '0 auto', fontSize: 12, color: COLORS.textMuted, fontWeight: 500, fontFamily: 'monospace', padding: '4px 16px', borderRadius: 6, background: COLORS.s3 }}>
                 stellarhub.id/feed
               </div>
               <div style={{ width: 42 }} />
             </div>
 
-            <div style={{ padding: '32px', display: 'flex', gap: 24, background: 'linear-gradient(to bottom, rgba(255,255,255,0.01), transparent)' }}>
+            <div style={{ padding: '32px', display: 'flex', gap: 24, background: `linear-gradient(to bottom, ${COLORS.s1}, transparent)` }}>
               <div style={{ width: 220, display: 'flex', flexDirection: 'column', gap: 12, borderRight: `1px solid ${COLORS.border}`, paddingRight: 24 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20 }}>
                   <Logo size={24} /> <span className="font-heading" style={{ fontWeight: 600 }}>StellarHub</span>
                 </div>
                 {[1,2,3].map(i => (
-                  <div key={i} style={{ height: 40, borderRadius: 10, background: i === 1 ? 'rgba(255,255,255,0.08)' : 'transparent', display: 'flex', alignItems: 'center', padding: '0 12px', gap: 12 }}>
-                    <div style={{ width: 16, height: 16, borderRadius: 4, background: i === 1 ? '#fff' : 'rgba(255,255,255,0.2)' }} />
-                    <div style={{ height: 8, width: i === 1 ? 80 : 60, borderRadius: 4, background: i === 1 ? '#fff' : 'rgba(255,255,255,0.2)' }} />
+                  <div key={i} style={{ height: 40, borderRadius: 10, background: i === 1 ? COLORS.s8 : 'transparent', display: 'flex', alignItems: 'center', padding: '0 12px', gap: 12 }}>
+                    <div style={{ width: 16, height: 16, borderRadius: 4, background: i === 1 ? COLORS.mockStrong : COLORS.mockDim }} />
+                    <div style={{ height: 8, width: i === 1 ? 80 : 60, borderRadius: 4, background: i === 1 ? COLORS.mockStrong : COLORS.mockDim }} />
                   </div>
                 ))}
               </div>
 
               <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 24 }}>
-                <div style={{ padding: 24, borderRadius: 16, border: `1px solid ${COLORS.border}`, background: 'rgba(255,255,255,0.02)' }}>
+                <div style={{ padding: 24, borderRadius: 16, border: `1px solid ${COLORS.border}`, background: COLORS.s2 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
                     <div style={{ width: 40, height: 40, borderRadius: '50%', background: `linear-gradient(135deg, ${COLORS.accentSoft}, #3b82f6)` }} />
                     <div>
-                      <div style={{ width: 120, height: 12, borderRadius: 4, background: 'rgba(255,255,255,0.8)', marginBottom: 8 }} />
+                      <div style={{ width: 120, height: 12, borderRadius: 4, background: COLORS.mockStrong, marginBottom: 8 }} />
                       <div style={{ width: 80, height: 10, borderRadius: 4, background: COLORS.textMuted }} />
                     </div>
                   </div>
                   <div style={{ height: 220, borderRadius: 12, background: 'url(https://images.unsplash.com/photo-1462331940025-496dfbfc7564?q=80&w=800) center/cover', border: `1px solid ${COLORS.border}`, marginBottom: 16 }} />
                   <div style={{ display: 'flex', gap: 12 }}>
-                    <div style={{ width: 80, height: 32, borderRadius: 16, background: 'rgba(255,255,255,0.05)' }} />
-                    <div style={{ width: 60, height: 32, borderRadius: 16, background: 'rgba(255,255,255,0.05)' }} />
+                    <div style={{ width: 80, height: 32, borderRadius: 16, background: COLORS.s5 }} />
+                    <div style={{ width: 60, height: 32, borderRadius: 16, background: COLORS.s5 }} />
                   </div>
                 </div>
               </div>
@@ -560,7 +648,7 @@ export default function StellarHubLanding() {
         {/* ══════════════════════════════════════
             MODULE EXPLANATION
         ══════════════════════════════════════ */}
-        <section style={{ padding: '100px 24px', background: 'linear-gradient(to bottom, rgba(255,255,255,0.01), transparent)' }}>
+        <section style={{ padding: '100px 24px', background: `linear-gradient(to bottom, ${COLORS.s1}, transparent)` }}>
           <div style={{ maxWidth: 1200, margin: '0 auto' }}>
             <div className="reveal-section" style={{ textAlign: 'center', marginBottom: 80 }}>
               <span className="font-heading" style={{ color: COLORS.accentSoft, fontWeight: 600, letterSpacing: '0.1em', textTransform: 'uppercase', fontSize: 13 }}>Ekosistem StellarHub</span>
@@ -587,7 +675,7 @@ export default function StellarHubLanding() {
                     <p className="font-body" style={{ color: COLORS.textMuted, fontSize: '1.1rem', lineHeight: 1.7 }}>{mod.desc}</p>
                     <ul style={{ marginTop: 24, display: 'flex', flexDirection: 'column', gap: 12, listStyle: 'none', padding: 0 }}>
                       {[1,2].map(li => (
-                         <li key={li} style={{ display: 'flex', alignItems: 'center', gap: 12, color: '#e2e8f0', fontSize: '1.05rem' }}>
+                         <li key={li} style={{ display: 'flex', alignItems: 'center', gap: 12, color: COLORS.text2, fontSize: '1.05rem' }}>
                            <div style={{ width: 6, height: 6, borderRadius: '50%', background: mod.color }}></div> 
                            {li === 1 ? 'Integrasi data mulus 24/7' : 'Desain antarmuka responsif'}
                          </li>
@@ -596,11 +684,11 @@ export default function StellarHubLanding() {
                   </div>
 
                   <div className="glass-card" style={{ flex: '1 1 500px', height: 400, borderRadius: 32, background: mod.mockupBg, backgroundSize: 'cover', backgroundPosition: 'center', position: 'relative' }}>
-                    <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(0,0,0,0.8), transparent)' }}></div>
-                    <div style={{ position: 'absolute', bottom: 30, left: 30, right: 30, padding: 24, borderRadius: 20, background: 'rgba(255,255,255,0.05)', backdropFilter: 'blur(20px)', border: '1px solid rgba(255,255,255,0.1)' }}>
+                    <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(to top, ${COLORS.overlay}, transparent)` }}></div>
+                    <div style={{ position: 'absolute', bottom: 30, left: 30, right: 30, padding: 24, borderRadius: 20, background: COLORS.s5, backdropFilter: 'blur(20px)', border: `1px solid ${COLORS.s10}` }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                         <div style={{ width: 10, height: 10, borderRadius: '50%', background: mod.color, boxShadow: `0 0 10px ${mod.color}` }}></div>
-                        <span className="font-body" style={{ fontWeight: 600, color: '#fff', fontSize: '1rem' }}>Modul Aktif</span>
+                        <span className="font-body" style={{ fontWeight: 600, color: COLORS.strong, fontSize: '1rem' }}>Modul Aktif</span>
                       </div>
                     </div>
                   </div>
@@ -643,7 +731,7 @@ export default function StellarHubLanding() {
         {/* ══════════════════════════════════════
             HOW IT WORKS
         ══════════════════════════════════════ */}
-        <section style={{ padding: '100px 24px', background: 'linear-gradient(to bottom, rgba(255,255,255,0.015), transparent)' }} className="reveal-section">
+        <section style={{ padding: '100px 24px', background: `linear-gradient(to bottom, ${COLORS.s1}, transparent)` }} className="reveal-section">
           <div style={{ maxWidth: 1000, margin: '0 auto', display: 'flex', flexWrap: 'wrap', gap: 60, alignItems: 'center' }}>
             <div style={{ flex: '1 1 400px' }}>
               <span className="font-heading" style={{ color: COLORS.accentSoft, fontWeight: 600, letterSpacing: '0.1em', textTransform: 'uppercase', fontSize: 13 }}>Cara Kerja</span>
@@ -679,9 +767,9 @@ export default function StellarHubLanding() {
         <section style={{ padding: '100px 24px' }} className="reveal-section">
           <div style={{ maxWidth: 860, margin: '0 auto' }}>
             <div style={{ textAlign: 'center', marginBottom: 64 }}>
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10, padding: '6px 20px', borderRadius: 999, border: `1px solid ${COLORS.border}`, background: 'rgba(255,255,255,0.02)', marginBottom: 20 }}>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10, padding: '6px 20px', borderRadius: 999, border: `1px solid ${COLORS.border}`, background: COLORS.s2, marginBottom: 20 }}>
                 <MessageCircle size={13} color={COLORS.accentSoft} />
-                <span className="font-heading" style={{ fontSize: 12, fontWeight: 600, letterSpacing: '0.1em', color: '#cbd5e1', textTransform: 'uppercase' }}>Pertanyaan Umum</span>
+                <span className="font-heading" style={{ fontSize: 12, fontWeight: 600, letterSpacing: '0.1em', color: COLORS.text2, textTransform: 'uppercase' }}>Pertanyaan Umum</span>
               </div>
               <h2 className="font-heading" style={{ fontSize: 'clamp(2.2rem, 4vw, 3rem)', fontWeight: 800, marginBottom: 16, lineHeight: 1.1 }}>
                 Ada Pertanyaan? <span className="gradient-text">Kami Jawab.</span>
@@ -715,8 +803,8 @@ export default function StellarHubLanding() {
                     </div>
                     <div style={{
                       width: 28, height: 28, borderRadius: 8, flexShrink: 0,
-                      background: openFaq === i ? `${faq.color}22` : 'rgba(255,255,255,0.04)',
-                      border: `1px solid ${openFaq === i ? faq.color + '44' : 'rgba(255,255,255,0.08)'}`,
+                      background: openFaq === i ? `${faq.color}22` : COLORS.s4,
+                      border: `1px solid ${openFaq === i ? faq.color + '44' : COLORS.border}`,
                       display: 'flex', alignItems: 'center', justifyContent: 'center',
                       transition: 'all 0.3s',
                     }}>
@@ -742,7 +830,7 @@ export default function StellarHubLanding() {
             GRAND CTA
         ══════════════════════════════════════ */}
         <section style={{ padding: '80px 24px 160px', textAlign: 'center', position: 'relative' }} className="reveal-section">
-          <div className="glass-card" style={{ maxWidth: 700, margin: '0 auto', position: 'relative', zIndex: 1, padding: '70px 40px', borderRadius: 36, boxShadow: '0 30px 60px rgba(0,0,0,0.6)', overflow: 'visible' }}>
+          <div className="glass-card" style={{ maxWidth: 700, margin: '0 auto', position: 'relative', zIndex: 1, padding: '70px 40px', borderRadius: 36, boxShadow: `0 30px 60px ${COLORS.shadowLg}`, overflow: 'visible' }}>
             {/* Glow blob behind card */}
             <div style={{ position: 'absolute', inset: 0, borderRadius: 36, background: 'linear-gradient(135deg, rgba(129,140,248,0.06), rgba(56,189,248,0.04))', pointerEvents: 'none' }} />
             {/* Logo — with extra padding to not clip */}
@@ -757,7 +845,7 @@ export default function StellarHubLanding() {
             </p>
             <Link href={user ? '/feed' : '/register'} className="btn-glow font-heading" style={{ 
               display: 'inline-flex', alignItems: 'center', gap: 12, padding: '18px 44px', borderRadius: 16, 
-              background: COLORS.textMain, color: '#000', fontSize: '1.15rem', fontWeight: 600, textDecoration: 'none'
+              background: COLORS.invertBg, color: COLORS.invertFg, fontSize: '1.15rem', fontWeight: 600, textDecoration: 'none'
             }}>
               Daftar Gratis <Rocket size={20} />
             </Link>
@@ -767,7 +855,7 @@ export default function StellarHubLanding() {
         {/* ══════════════════════════════════════
             FOOTER
         ══════════════════════════════════════ */}
-        <footer style={{ padding: '60px 24px 40px', borderTop: `1px solid ${COLORS.border}`, background: 'rgba(255,255,255,0.01)' }}>
+        <footer style={{ padding: '60px 24px 40px', borderTop: `1px solid ${COLORS.border}`, background: COLORS.s1 }}>
           <div style={{ maxWidth: 1200, margin: '0 auto', display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: 40 }}>
             <div style={{ maxWidth: 300 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20 }}>
