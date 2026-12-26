@@ -161,7 +161,7 @@ export function ExploreCard({ content, onLike, onSave, onClick }: ExploreCardPro
           width: 100%;
           height: 220px;
           overflow: hidden;
-          background: linear-gradient(45deg, #1a1a2e, #16213e);
+          background: linear-gradient(45deg, var(--bg-elevated), var(--bg-surface));
         }
         .card-image img {
           width: 100%;
@@ -186,7 +186,7 @@ export function ExploreCard({ content, onLike, onSave, onClick }: ExploreCardPro
           display: flex;
           align-items: center;
           gap: 6px;
-          border: 1px solid rgba(255,255,255,0.1);
+          border: 1px solid var(--border);
         }
         .stats-badge {
           position: absolute;
@@ -292,7 +292,7 @@ export function ExploreCard({ content, onLike, onSave, onClick }: ExploreCardPro
           border-radius: 8px;
         }
         .action-btn:hover {
-          background: rgba(255,255,255,0.05);
+          background: var(--bg-elevated);
           color: var(--text-primary);
         }
         .action-btn.liked {

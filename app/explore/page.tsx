@@ -327,7 +327,7 @@ export default function ExplorePage() {
 
           <div style={{ position: 'relative', flex: 1 }}>
             <p style={{ 
-              fontSize: 14, color: 'var(--text-secondary)', lineHeight: 1.7, 
+              fontSize: 14, color: 'var(--text-2)', lineHeight: 1.7, 
               marginBottom: 20, display: '-webkit-box', 
               WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', 
               overflow: 'hidden' 
@@ -352,7 +352,7 @@ export default function ExplorePage() {
               </DialogTrigger>
               <DialogContent className="sm:max-w-[650px] p-0 overflow-hidden bg-transparent border-none shadow-[0_16px_48px_rgba(0,0,0,0.4)]">
                 <div style={{
-                  background: '#0b0e1a',
+                  background: 'var(--bg-surface)',
                   border: '1px solid rgba(129,140,248,0.25)',
                   borderRadius: 24,
                   overflow: 'hidden',
@@ -379,8 +379,8 @@ export default function ExplorePage() {
 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                       <div style={{
-                        background: 'rgba(255,255,255,0.02)',
-                        border: '1px solid rgba(255,255,255,0.06)',
+                        background: 'var(--bg-elevated)',
+                        border: '1px solid var(--border)',
                         borderRadius: 16,
                         padding: 20
                       }}>
@@ -388,7 +388,7 @@ export default function ExplorePage() {
                           <div style={{ width: 6, height: 6, borderRadius: '50%', background: '#94a3b8' }} />
                           <span style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: 1, color: '#94a3b8' }}>Penjelasan Lengkap</span>
                         </div>
-                        <p style={{ fontSize: 14, color: '#cbd5e1', lineHeight: 1.8, margin: 0 }}>
+                        <p style={{ fontSize: 14, color: 'var(--text-2)', lineHeight: 1.8, margin: 0 }}>
                           {item.summary}
                         </p>
                       </div>
@@ -404,7 +404,7 @@ export default function ExplorePage() {
                             <Languages size={14} color="#a78bfa" />
                             <span style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: 1, color: '#a78bfa' }}>Terjemahan Indonesia</span>
                           </div>
-                          <p style={{ fontSize: 14, color: '#e2e8f0', lineHeight: 1.8, margin: 0 }}>
+                          <p style={{ fontSize: 14, color: 'var(--text-2)', lineHeight: 1.8, margin: 0 }}>
                             {translatedSummary}
                           </p>
                         </div>

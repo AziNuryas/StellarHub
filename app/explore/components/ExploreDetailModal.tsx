@@ -318,8 +318,8 @@ export function ExploreDetailModal({ content, isOpen, onClose, onLike, onSave }:
             max-width: 1000px;
             width: 100%;
             max-height: 90vh;
-            background: rgba(18,18,24,0.98);
-            border: 1px solid rgba(255,255,255,0.1);
+            background: var(--bg-surface);
+            border: 1px solid var(--border);
             border-radius: 32px;
             overflow: hidden;
             display: flex;
@@ -331,8 +331,8 @@ export function ExploreDetailModal({ content, isOpen, onClose, onLike, onSave }:
             align-items: center;
             justify-content: space-between;
             padding: 20px 24px;
-            border-bottom: 1px solid rgba(255,255,255,0.1);
-            background: rgba(18,18,24,0.98);
+            border-bottom: 1px solid var(--border);
+            background: var(--bg-surface);
           }
           .modal-header h2 {
             font-size: 20px;
@@ -350,9 +350,9 @@ export function ExploreDetailModal({ content, isOpen, onClose, onLike, onSave }:
             width: 36px;
             height: 36px;
             border-radius: 50%;
-            background: rgba(255,255,255,0.05);
-            border: 1px solid rgba(255,255,255,0.1);
-            color: rgba(255,255,255,0.7);
+            background: var(--bg-elevated);
+            border: 1px solid var(--border);
+            color: var(--text-2);
             cursor: pointer;
             display: flex;
             align-items: center;
@@ -371,7 +371,7 @@ export function ExploreDetailModal({ content, isOpen, onClose, onLike, onSave }:
             border-radius: 20px;
             overflow: hidden;
             margin-bottom: 24px;
-            background: linear-gradient(45deg, #1a1a2e, #16213e);
+            background: linear-gradient(45deg, var(--bg-elevated), var(--bg-surface));
             position: relative;
             display: flex;
             align-items: center;
@@ -417,8 +417,8 @@ export function ExploreDetailModal({ content, isOpen, onClose, onLike, onSave }:
             margin-bottom: 24px;
           }
           .info-item {
-            background: rgba(255,255,255,0.03);
-            border: 1px solid rgba(255,255,255,0.05);
+            background: var(--bg-elevated);
+            border: 1px solid var(--border-2);
             border-radius: 16px;
             padding: 16px;
           }
@@ -426,7 +426,7 @@ export function ExploreDetailModal({ content, isOpen, onClose, onLike, onSave }:
             display: flex;
             align-items: center;
             gap: 8px;
-            color: rgba(255,255,255,0.5);
+            color: var(--text-muted);
             font-size: 12px;
             margin-bottom: 8px;
           }
@@ -436,8 +436,8 @@ export function ExploreDetailModal({ content, isOpen, onClose, onLike, onSave }:
             font-weight: 500;
           }
           .description-box {
-            background: rgba(255,255,255,0.03);
-            border: 1px solid rgba(255,255,255,0.05);
+            background: var(--bg-elevated);
+            border: 1px solid var(--border-2);
             border-radius: 20px;
             padding: 20px;
             margin-bottom: 24px;
@@ -455,7 +455,7 @@ export function ExploreDetailModal({ content, isOpen, onClose, onLike, onSave }:
             font-family: 'Archivo Black', sans-serif;
           }
           .description-box p {
-            color: rgba(255,255,255,0.8);
+            color: var(--text);
             line-height: 1.8;
             font-size: 14px;
             white-space: pre-wrap;
@@ -499,7 +499,7 @@ export function ExploreDetailModal({ content, isOpen, onClose, onLike, onSave }:
             display: flex;
             gap: 12px;
             flex-wrap: wrap;
-            border-top: 1px solid rgba(255,255,255,0.1);
+            border-top: 1px solid var(--border);
             padding-top: 24px;
           }
           .modal-btn {
@@ -522,12 +522,12 @@ export function ExploreDetailModal({ content, isOpen, onClose, onLike, onSave }:
             transform: translateY(-2px);
           }
           .modal-btn-secondary {
-            background: rgba(255,255,255,0.05);
-            border: 1px solid rgba(255,255,255,0.1);
+            background: var(--bg-elevated);
+            border: 1px solid var(--border);
             color: white;
           }
           .modal-btn-secondary:hover {
-            background: rgba(255,255,255,0.1);
+            background: var(--border);
           }
           .modal-btn.liked {
             background: #f472b6;
@@ -570,8 +570,8 @@ export function ExploreDetailModal({ content, isOpen, onClose, onLike, onSave }:
             z-index: 10;
             max-width: 500px;
             width: 100%;
-            background: rgba(18,18,24,0.98);
-            border: 1px solid rgba(255,255,255,0.1);
+            background: var(--bg-surface);
+            border: 1px solid var(--border);
             border-radius: 32px;
             overflow: hidden;
           }
@@ -580,7 +580,7 @@ export function ExploreDetailModal({ content, isOpen, onClose, onLike, onSave }:
             align-items: center;
             justify-content: space-between;
             padding: 20px 24px;
-            border-bottom: 1px solid rgba(255,255,255,0.1);
+            border-bottom: 1px solid var(--border);
           }
           .post-modal-body {
             padding: 24px;
@@ -598,20 +598,20 @@ export function ExploreDetailModal({ content, isOpen, onClose, onLike, onSave }:
             object-fit: cover;
           }
           .post-info {
-            background: rgba(255,255,255,0.03);
+            background: var(--bg-elevated);
             border-radius: 12px;
             padding: 12px;
             margin-bottom: 16px;
             font-size: 13px;
-            color: rgba(255,255,255,0.7);
+            color: var(--text-2);
           }
           .post-info div {
             margin-bottom: 4px;
           }
           .post-textarea {
             width: 100%;
-            background: rgba(255,255,255,0.05);
-            border: 1px solid rgba(255,255,255,0.1);
+            background: var(--bg-elevated);
+            border: 1px solid var(--border);
             border-radius: 16px;
             padding: 14px;
             color: white;
@@ -624,13 +624,13 @@ export function ExploreDetailModal({ content, isOpen, onClose, onLike, onSave }:
             border-color: #8b5cf6;
           }
           .post-preview {
-            background: rgba(255,255,255,0.03);
-            border: 1px dashed rgba(255,255,255,0.1);
+            background: var(--bg-elevated);
+            border: 1px dashed var(--border);
             border-radius: 12px;
             padding: 12px;
             margin-bottom: 16px;
             font-size: 13px;
-            color: rgba(255,255,255,0.6);
+            color: var(--text-2);
           }
           .post-preview strong {
             color: #8b5cf6;
@@ -860,7 +860,7 @@ export function ExploreDetailModal({ content, isOpen, onClose, onLike, onSave }:
                 borderRadius: '0 12px 12px 0',
                 marginBottom: 16,
                 fontSize: 13,
-                color: 'rgba(255,255,255,0.8)'
+                color: 'var(--text)'
               }}>
                 <strong>Deskripsi:</strong> {content.description?.substring(0, 120)}...
               </div>
@@ -878,7 +878,7 @@ export function ExploreDetailModal({ content, isOpen, onClose, onLike, onSave }:
               <div className="post-preview">
                 <strong>Preview postingan:</strong><br/>
                 <span style={{ color: '#8b5cf6' }}>{content.title}</span><br/>
-                <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)' }}>
+                <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
                   {new Date(content.original_created_at).toLocaleDateString('id-ID')} • {content.author_name || 'NASA'}
                 </span><br/>
                 <span>{content.description?.substring(0, 80)}...</span>
