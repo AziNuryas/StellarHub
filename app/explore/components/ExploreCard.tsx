@@ -86,28 +86,45 @@ export function ExploreCard({ content, onLike, onSave, onClick }: ExploreCardPro
       return
     }
 
-    setIsSaved(!isSaved)
+    const nextSaved = !isSaved
+    setIsSaved(nextSaved)
 
-    if (content.source_type === 'nasa_apod') {
-      await supabase
-        .from('bookmarks')
-        .insert({ 
-          user_id: currentUser.id, 
-          bookmark_type: 'apod',
-          apod_id: content.source_id 
-        })
-    } else {
-      await supabase
-        .from('bookmarks')
-        .insert({ 
-          user_id: currentUser.id, 
-          bookmark_type: 'post',
-          post_id: content.source_id 
-        })
+    try {
+      if (nextSaved) {
+        if (content.source_type === 'nasa_apod') {
+          const { error } = await supabase
+            .from('bookmarks')
+            .insert({
+              user_id: currentUser.id,
+              bookmark_type: 'apod',
+              apod_id: content.source_id
+            })
+          if (error) throw error
+        } else {
+          const { error } = await supabase
+            .from('bookmarks')
+            .insert({
+              user_id: currentUser.id,
+              bookmark_type: 'post',
+              post_id: content.source_id
+            })
+          if (error) throw error
+        }
+        toast.success('Disimpan ke koleksi! 📌')
+      } else {
+        let query = supabase.from('bookmarks').delete().eq('user_id', currentUser.id)
+        query = content.source_type === 'nasa_apod'
+          ? query.eq('apod_id', content.source_id)
+          : query.eq('post_id', content.source_id)
+        const { error } = await query
+        if (error) throw error
+        toast.success('Dihapus dari koleksi')
+      }
+      onSave?.(content.source_id, content.source_type)
+    } catch {
+      setIsSaved(!nextSaved)
+      toast.error('Gagal menyimpan')
     }
-
-    onSave?.(content.source_id, content.source_type)
-    toast.success(isSaved ? 'Dihapus dari koleksi' : 'Disimpan ke koleksi! 📌')
   }
 
   const timeAgo = formatDistanceToNow(new Date(content.original_created_at), {

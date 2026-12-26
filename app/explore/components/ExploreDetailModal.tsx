@@ -154,27 +154,25 @@ export function ExploreDetailModal({ content, isOpen, onClose, onLike, onSave }:
         toast.success('Dihapus dari koleksi')
       } else {
         if (content.source_type === 'nasa_apod') {
-          await supabase
+          const { error } = await supabase
             .from('bookmarks')
             .insert({ 
               user_id: currentUser.id, 
               bookmark_type: 'apod',
               apod_id: content.source_id,
-              title: content.title,
-              image_url: currentImageUrl,
               apod_date: content.original_created_at,
               apod_explanation: content.description
             })
+          if (error) throw error
         } else {
-          await supabase
+          const { error } = await supabase
             .from('bookmarks')
             .insert({ 
               user_id: currentUser.id, 
               bookmark_type: 'post',
-              post_id: content.source_id,
-              title: content.title,
-              image_url: currentImageUrl
+              post_id: content.source_id
             })
+          if (error) throw error
         }
         setIsSaved(true)
         toast.success('Disimpan ke koleksi')
